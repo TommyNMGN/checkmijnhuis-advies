@@ -303,6 +303,7 @@
           <div><label class="kb-lbl">Bouwjaar</label><input type="text" inputmode="numeric" id="obj_bouwjaar" class="kb-inp" placeholder="bijv. 1965" oninput="setObj('bouwjaar', this.value)"></div>
         </div>
         <div class="md:col-span-2"><label class="kb-lbl">Aanwezig tijdens de inspectie</label><input type="text" id="obj_aanwezig" class="kb-inp" placeholder="bijv. dhr. en mevr. De Graaf" oninput="setObj('aanwezig', this.value)"></div>
+        <label class="md:col-span-2 flex items-center gap-2 text-[14px] text-slate-200 font-semibold"><input type="checkbox" id="obj_verhuurder" class="accent-amber-400 w-4 h-4" onchange="setVerhuurder(this.checked)"> Opdrachtgever woont er niet (verhuurder)</label>
         <div class="md:col-span-2"><label class="kb-lbl">Aanleiding, zoals de bewoner het vertelt</label><textarea id="obj_aanleiding" rows="2" class="kb-inp" style="resize:vertical" placeholder="bijv. Sinds de winter schimmel achter de kast in de slaapkamer en beslagen ramen." oninput="setObj('aanleiding', this.value)"></textarea></div>
       </div>
     </details>
@@ -396,6 +397,7 @@
           </select></div>
         <label id="gs_wrap" class="hidden flex items-center gap-2 text-[14px] text-slate-200 font-semibold"><input type="checkbox" id="obj_geenSchimmel" class="accent-amber-400 w-4 h-4" onchange="setGeenSchimmel(this.checked)"> Geen schimmel aangetroffen</label>
         <label id="rk_wrap" class="hidden flex items-center gap-2 text-[14px] text-slate-200 font-semibold"><input type="checkbox" id="obj_raamKozijn" class="accent-amber-400 w-4 h-4" onchange="setRaamKozijn(this.checked)"> Koude plek is raam of kozijn</label>
+        <label id="lb_wrap" class="hidden flex items-center gap-2 text-[14px] text-slate-200 font-semibold"><input type="checkbox" id="obj_lekBuiten" class="accent-amber-400 w-4 h-4" onchange="setLekBuiten(this.checked)"> Lek van buitenaf (dak, goot of aansluiting)</label>
         <div><label class="kb-lbl">Wat heb je bij deze woning gezien? (ruimten, schadebeeld)</label><textarea id="tx_situatie" rows="4" class="kb-inp" style="resize:vertical" oninput="setSituatieTekst(this.value)"></textarea></div>
         <div id="bijk_wrap" class="space-y-1.5">
           <label class="kb-lbl">Bijkomende oorzaken (alleen als die een eigen aanpak nodig hebben)</label>
@@ -840,6 +842,13 @@
       }
       if (key !== 'controle' && getAdvies(key).rec === EERST && !opnieuwTermijn()) w.push("INFO|Je adviseert nog geen maatregel. Vink in stap 7 <strong>opnieuw meten</strong> aan en vul de <strong>termijn</strong> in, dan staat die op pagina 1 en bij de volgende stappen.");
       if (key !== 'controle' && !urgentie.niveau) w.push("Kies de <strong>urgentie</strong> voor de samenvatting op pagina 1.");
+      // Meetpunt met locatie maar zonder resultaat (v1.5.3): staat anders als "— —" in het rapport. Nummer = nummer in stap 4.
+      if (kb.show) getMeetpunten().forEach((p, i) => {
+        if (!(p.loc || "").trim() || mpIngevuld(p)) return;
+        w.push(isOppMp(p)
+          ? `Meetpunt ${i + 1} heeft geen resultaat. Vul de oppervlaktetemperatuur in, of verwijder het meetpunt.`
+          : `Meetpunt ${i + 1} heeft geen resultaat. Vul droog, verhoogd of nat in, of verwijder het meetpunt.`);
+      });
       if (kb.show && getMeetpunten().filter(mpIngevuld).length < 3) w.push("Er zijn minder dan 3 <strong>meetpunten</strong> ingevuld. Meet bij voorkeur op 3 à 4 plekken, waaronder één droge referentie; dat maakt het rapport sterker.");
       if (kb.show) {
         // Oppervlaktemetingen (v1.5.2)
@@ -856,6 +865,7 @@
       if (eigenPrijsMelding) w.push("INFO|" + eigenPrijsMelding);
       if (isRaamKozijn(key) && getAdvies(key).rec === 2) w.push("Wandverwarming past meestal niet bij een raam of kozijn. Kies optie A of B, of licht de keuze toe in de motivatie.");
       if (isRaamKozijn(key) && !(waarnemingen.lijst || []).includes('Schimmelvorming')) w.push("INFO|Leg de schimmel bij het raam vast met een foto of waarneming.");
+      if (isLekBuiten(key)) w.push("INFO|Leg de lekplek aan de buitenkant vast met een foto, zodat zichtbaar is waar het water binnenkomt.");
       if (isGeenSchimmel(key) && duid && /schimmel/i.test(duid)) w.push("Je hebt <strong>geen schimmel aangetroffen</strong> aangevinkt. Controleer of je eigen <strong>duiding</strong> niet uitgaat van schimmel die er is.");
       const geenSchade = (waarnemingen.lijst || []).includes(GEEN_SCHADE) || (sit && /\bgeen\b[^.]*\b(schimmel|condens|schade|vochtplek)/i.test(sit));
       if (!duid && geenSchade && !isGeenSchimmel(key) && ['condensatie', 'schimmel', 'opstijgend', 'doorslaand'].includes(key)) {
@@ -934,7 +944,7 @@
         if (typeof s.bijkVolgorde === 'string') bijkVolgorde = s.bijkVolgorde;
         if (s.controle && typeof s.controle === 'object') controle = Object.assign({ soort: "", herstel: "", opnieuw: false, termijn: "", reden: "" }, s.controle);
         if (typeof s.fotoData === 'string' && s.fotoData.startsWith('data:image/')) fotoData = s.fotoData;
-        if (s.obj && typeof s.obj === 'object') obj = Object.assign({ type: "", bouwjaar: "", aanwezig: "", aanleiding: "", geenSchimmel: false, raamKozijn: false }, s.obj);
+        if (s.obj && typeof s.obj === 'object') obj = Object.assign({ type: "", bouwjaar: "", aanwezig: "", aanleiding: "", geenSchimmel: false, raamKozijn: false, verhuurder: false, lekBuiten: false }, s.obj);
         if (s.waarnemingen && typeof s.waarnemingen === 'object') waarnemingen = { lijst: Array.isArray(s.waarnemingen.lijst) ? s.waarnemingen.lijst : [], overig: s.waarnemingen.overig || "" };
         if (Array.isArray(s.detailFotos)) detailFotos = s.detailFotos.filter(f => f && typeof f.data === 'string' && f.data.startsWith('data:image/')).slice(0, MAX_DETAILFOTOS);
         migreerMeetpunten();
@@ -1287,8 +1297,8 @@
             desc: "Water langs elektrische leidingen of aansluitpunten kan storingen, kortsluiting of corrosie veroorzaken."
           },
           {
-            title: "3. Problemen met de verzekering",
-            desc: "Wacht u lang met melden of herstellen, dan kan de verzekeraar (een deel van) de schade weigeren. Snel melden en een rapport van de lekzoeker helpen bij een vlotte afhandeling."
+            title: "3. Melden bij uw verzekeraar",
+            desc: "Meld een lekkage op tijd bij uw verzekeraar en vraag wat die nodig heeft. Bewaar foto's van de schade en het rapport van de lekzoeker."
           }
         ],
         solution: `Het lek eerst precies laten opsporen zonder te slopen (lekdetectie met geluidsapparatuur, een onschadelijk opsporingsgas of een camera), daarna gericht repareren en de natte delen goed laten drogen.`,
@@ -1336,8 +1346,8 @@
         framework: "Bouwfysische praktijk • koudebruggen",
         defaultSituation: "Gezien op koude plekken: hoeken van buitenmuren, boven of naast ramen en achter meubels. Wat we zagen: zwarte puntjes (schimmel), een muffe geur en aangetast behang, stucwerk of verf.",
         problem: `Schimmelsporen zitten altijd in de lucht, binnen en buiten. Ze gaan pas groeien als er voedsel is (zoals stof, behang of verf) én het oppervlak lang vochtig blijft: <strong>vanaf een luchtvochtigheid van circa 80% vlak tegen de muur</strong>, bij sommige soorten al vanaf ongeveer 70%.<br><br>
-        Op een plek waar isolatie ontbreekt of onderbroken is (een koudebrug), is de muur kouder dan de rest van de kamer. De lucht vlak bij die muur koelt af, waardoor het daar veel vochtiger is dan in de kamer zelf. <em>Alleen schoonmaken helpt daarom maar even: zolang de plek koud blijft, komt de schimmel terug.</em>`,
-        analysisExtra: `Wat we zien past bij schimmel op een plek die kouder is dan de rest van de kamer. Ook als de luchtvochtigheid in de kamer zelf redelijk is, kan zo'n koude plek lang vochtig blijven. Goed herstel vraagt om twee dingen: de koude plek warmer maken (isoleren) én de schimmel verwijderen.`,
+        Op een plek waar isolatie ontbreekt of onderbroken is (een koudebrug), is de muur kouder dan de rest van de kamer. De lucht vlak bij die muur koelt af, waardoor het daar veel vochtiger is dan in de kamer zelf. <em>Alleen schoonmaken helpt daarom maar even: zolang de plek koud blijft en er veel vocht in de lucht zit, komt de schimmel terug.</em>`,
+        analysisExtra: `Wat we zien past bij schimmel op een plek die kouder is dan de rest van de kamer. Ook als de luchtvochtigheid in de kamer zelf redelijk is, kan zo'n koude plek lang vochtig blijven. Goed herstel vraagt om twee dingen: de schimmel verwijderen én zorgen dat de plek niet meer lang vochtig blijft, door de plek warmer of de lucht droger te maken.`,
         risks: [
           {
             title: "1. Gezondheid & binnenklimaat",
@@ -1361,7 +1371,7 @@
           },
           {
             name: "Ventilatie-unit met warmteterugwinning",
-            desc: "Een ventilatie-unit in de buitenmuur die vanzelf harder gaat bij veel vocht en de luchtvochtigheid in de kamer rond of onder 55% houdt.",
+            desc: "Een ventilatie-unit in de gevel of het dak die vanzelf harder gaat bij veel vocht en de luchtvochtigheid in de kamer rond of onder 55% houdt.",
             pros: "✓ Verlaagt de luchtvochtigheid continu<br>✓ Voert vocht en CO₂ af naar buiten<br>✕ De koude plek zelf blijft bestaan"
           },
           {
@@ -1380,7 +1390,7 @@
           { item: "Schimmelreiniging en desinfectie (per kamer)", low: 200, high: 450, inTotal: true },
           { item: "Isolatie koudebrug met minerale platen (materiaal & montage, ca. 10 m²)", low: 1100, high: 1800, inTotal: true },
           { item: "Dampopen silicaatverf (per kamer compleet)", low: 350, high: 650, inTotal: true },
-          { item: "Decentrale WTW-unit incl. gevelmontage", low: 1200, high: 1800, note: "optioneel" }
+          { item: "Decentrale WTW-unit incl. doorvoer & montage", low: 1200, high: 1800, note: "optioneel" }
         ],
         totalLabel: "Totaal Optie A (per kamer, excl. optionele WTW)",
         checks: [
@@ -1490,7 +1500,8 @@
       schimmel: ["één kamer", "één kamer", "één kamer"],
       schoorsteen: ["één schoorsteenboezem over twee verdiepingen", "één schoorsteenboezem over twee verdiepingen, ca. 8-10 m² stucwerk", "één schoorsteenboezem over twee verdiepingen, ca. 8-10 m² wand"]
     };
-    function prijsBasis(key, i) { return ((PRIJS_BASIS[key] || [])[i]) || ""; }
+    // bij "Lek van buitenaf" (v1.5.3) eigen uitgangspunten voor optie A en B
+    function prijsBasis(key, i) { if (isLekBuiten(key) && i < 2) return "één lekplek"; return ((PRIJS_BASIS[key] || [])[i]) || ""; }
 
     const MOTIVATIE_SJABLONEN = {
       condensatie: [
@@ -1557,7 +1568,7 @@
       ],
       lekkage: [
         [
-          "Het vochtpatroon wijst op een lekkende leiding waarvan de plek niet zichtbaar is. Lekdetectie voorkomt onnodig breekwerk en levert een rapport dat de afhandeling met de verzekeraar vereenvoudigt.",
+          "Het vochtpatroon wijst op een lekkende leiding waarvan de plek niet zichtbaar is. Lekdetectie voorkomt onnodig breekwerk en legt vast waar het lek zit.",
           "Het vocht neemt toe onafhankelijk van gebruik en weer, en [de watermeter loopt door]. Dat wijst op een leidinglek; gerichte lekdetectie is hier de snelste en goedkoopste route naar herstel."
         ],
         [
@@ -1573,7 +1584,7 @@
           "De schimmel komt ondanks eerder schoonmaken steeds op dezelfde plek terug. Dat wijst op een koude plek (koudebrug); isoleren en afwerken met ademende verf verkleint de kans op herhaling sterk."
         ],
         [
-          "De schimmel komt op meerdere plekken voor en de luchtvochtigheid in de ruimte is structureel te hoog. Betere ventilatie is hier de belangrijkste maatregel; lokale isolatie kan daarna alsnog nodig zijn."
+          "De schimmel komt op meerdere plekken voor en de luchtvochtigheid in de ruimte is structureel te hoog. Betere ventilatie is hier de belangrijkste maatregel; komt de schimmel daarna toch terug, laat de koude plekken dan opnieuw beoordelen."
         ],
         [
           "De koude plek is te smal of te lastig bereikbaar om te isoleren ([bijv. betonlatei boven kozijn]). Wandverwarming houdt de plek warm genoeg om schimmelgroei te voorkomen, met stroomverbruik als nadeel."
@@ -1613,6 +1624,7 @@
       if (rec === EERST) return MOTIVATIE_EERST;
       if (isGeenSchimmel(key) && GS_MOTIVATIE[rec]) return GS_MOTIVATIE[rec];
       if (isRaamKozijn(key) && RK_MOTIVATIE[rec]) return RK_MOTIVATIE[rec];
+      if (isLekBuiten(key) && LB_MOTIVATIE[rec]) return LB_MOTIVATIE[rec];
       return ((MOTIVATIE_SJABLONEN[key] || [])[rec] || []);
     }
     // termijn voor opnieuw meten (alleen als 'opnieuw meten' is aangevinkt)
@@ -1755,7 +1767,7 @@
     function getVveHtml() {
       const t = (typeof obj !== 'undefined' && obj && obj.type) || "";
       if (!VVE_TYPES.includes(t)) return "";
-      return `<p class="text-[9.5px] text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-2 py-1 leading-snug"><strong>Let op bij een ${t.toLowerCase()}:</strong> de gevel, de buitenmuren en gemeenschappelijke installaties zijn meestal eigendom van de VvE. Overleg vóór de uitvoering met de VvE; voor ingrepen zoals boringen in de gevel heeft u vaak toestemming nodig.</p>`;
+      return `<p class="text-[9.5px] text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-2 py-1 leading-snug"><strong>Let op bij een ${t.toLowerCase()}:</strong> de gevel, de buitenmuren en gemeenschappelijke installaties zijn meestal eigendom van de VvE. Overleg vóór de uitvoering met de VvE; voor ingrepen zoals boringen in de gevel of het dak heeft u vaak toestemming nodig.</p>`;
     }
 
     // Toelichting bij de kostenraming als de aanbevolen optie niet optie A is
@@ -1810,7 +1822,7 @@
                   <p class="text-slate-600 leading-snug">${tekst}</p>
                 </div>`;
       return `<div class="grid grid-cols-3 gap-2 text-[9px]">
-                ${kaart("1. Maatregelen uitvoeren", `Voer de maatregelen uit die in dit advies zijn genoemd (hoofdstuk 8)${heeftBijk ? ' en pak de bijkomende oorzaak aan zoals beschreven op pagina 5' : ''}.`)}
+                ${kaart("1. Maatregelen uitvoeren", `Voer de maatregelen uit die in dit advies zijn genoemd (hoofdstuk 8)${heeftBijk ? ` en pak de bijkomende ${getBijkomend().length > 1 ? 'oorzaken' : 'oorzaak'} aan zoals beschreven op pagina 5` : ''}.`)}
                 ${kaart("2. Opnieuw laten meten", (t ? `Laat over ${escHtml(t)} opnieuw meten, op dezelfde plekken als nu.` : 'Laat na een periode van normaal gebruik opnieuw meten, op dezelfde plekken als nu.') + (r ? ' ' + escHtml(r) : ''))}
                 ${kaart("3. Daarna kiezen", "Kies op basis van die meting of een maatregel uit hoofdstuk 6 nodig is, en welke.")}
               </div>`;
@@ -2097,19 +2109,19 @@
           solution: `De luchtvochtigheid in de kamer verlagen met een ventilatie-unit die vanzelf harder gaat bij veel vocht, en de schimmel verwijderen. De koude plek zelf blijft bestaan; controleer daarom na de winter of de schimmel wegblijft.`,
           steps: `<strong>Stap 1: Schimmel verwijderen</strong><br>
           Reinig de aangetaste plek met waterstofperoxide (3-5%) of alcohol (70-80%). Vermijd chloor op poreuze ondergronden. Draag een stofmasker (FFP2) en handschoenen.<br><br>
-          <strong>Stap 2: Gevelboring &amp; montage WTW-unit</strong><br>
-          Diamantboring in de buitengevel volgens fabrieksopgave, met afschot naar buiten. Plaats de unit met afsluitklep en vochtsensor.<br><br>
+          <strong>Stap 2: Doorvoer &amp; montage WTW-unit</strong><br>
+          Doorvoer naar buiten via de gevel of het dak, volgens fabrieksopgave en met afschot naar buiten. Plaats de unit met afsluitklep en vochtsensor. De plaats en de manier van doorvoeren bepaalt de uitvoerder.<br><br>
           <strong>Stap 3: Instellen &amp; controleren</strong><br>
-          Stel de vochtsturing in op circa <strong>55% RV</strong>. Controleer na het stookseizoen of de schimmel wegblijft; zo niet, alsnog de koude plek isoleren.`,
+          Stel de vochtsturing in op circa <strong>55% RV</strong>. Controleer na het stookseizoen of de schimmel wegblijft; zo niet, laat de ventilatie en de koude plekken opnieuw beoordelen.`,
           costs: [
             { item: "Schimmelreiniging en desinfectie (per kamer)", low: 200, high: 450, inTotal: true },
-            { item: "Decentrale WTW-unit incl. gevelboring & montage", low: 1200, high: 1800, inTotal: true }
+            { item: "Decentrale WTW-unit incl. doorvoer & montage", low: 1200, high: 1800, inTotal: true }
           ],
           totalLabel: "Totaal Optie B (per kamer)",
           checks: [
             { title: "1. Vochtsturing controleren", desc: "Controleer dat de unit automatisch opschakelt bij een hoge luchtvochtigheid." },
             { title: "2. Geluid in slaapkamer", desc: "Controleer dat de unit in de basisstand stil draait, vooral in slaapkamers." },
-            { title: "3. Controle na de winter", desc: "Controleer na de winter of de schimmel wegblijft; zo niet, laat dan de koude plek alsnog isoleren." }
+            { title: "3. Controle na de winter", desc: "Controleer na de winter of de schimmel wegblijft; zo niet, laat de ventilatie en de koude plekken opnieuw beoordelen." }
           ]
         },
         2: {
@@ -2194,6 +2206,13 @@
         steps: inhoud.steps.replace(/Controleer na het stookseizoen of de schimmel wegblijft;[^<]*$/, RK_B_STAP3_SLOT),
         checks: inhoud.checks.map(c => /^3\. Controle na de winter/.test(c.title) ? RK_B_CHECK3 : c)
       });
+      if (isLekBuiten(key) && idx === 1) inhoud = {
+        solution: "Eerst laten opsporen waar het water precies binnenkomt, met een sproeitest of een warmtebeeldcamera, en daarna gericht herstellen. Zo wordt niet op de verkeerde plek hersteld.",
+        steps: LB_STAPPEN_B, costs: LB_COSTS_B, totalLabel: "Totaal Optie B (lekdetectie, excl. herstel)", checks: LB_CHECKS_B
+      };
+      if (isLekBuiten(key) && idx === 2) inhoud = Object.assign({}, inhoud, {
+        steps: inhoud.steps.replace(/Begin pas met drogen als het lek aantoonbaar is hersteld[^<]*/, LB_C_STAP1)
+      });
       return isGeenSchimmel(key) ? metGeenSchimmel(inhoud) : inhoud;
     }
 
@@ -2204,11 +2223,11 @@
     const GS_OORZAAK = "Een koude plek waar schimmel kan ontstaan; er is nu geen schimmel gezien.";
     const GS_STAP1 = `<strong>Stap 1: Schimmel verwijderen (alleen als die verschijnt)</strong><br>
           Er is geen schimmel gezien. Verschijnt die toch, reinig de plek dan met waterstofperoxide (3-5%) of alcohol (70-80%). Gebruik geen chloor op poreuze ondergronden.<br><br>`;
-    const GS_DUIDING = "Wat we zien en meten past bij een plek die kouder is dan de rest van de kamer. Ook als de luchtvochtigheid in de kamer redelijk is, kan zo'n koude plek lang vochtig blijven; dan kan daar schimmel ontstaan. Er is nu geen schimmel gezien. Voorkomen vraagt vooral om het warmer maken van de koude plek, door te verwarmen of te isoleren.";
+    const GS_DUIDING = "Wat we zien en meten past bij een plek die kouder is dan de rest van de kamer. Ook als de luchtvochtigheid in de kamer redelijk is, kan zo'n koude plek lang vochtig blijven; dan kan daar schimmel ontstaan. Er is nu geen schimmel gezien. Voorkomen vraagt om het warmer maken van de koude plek of om drogere lucht in de kamer.";
     // motivatiesjablonen per optie bij het vinkje (optie C past al en houdt zijn eigen sjabloon)
     const GS_MOTIVATIE = {
       0: ["Er is nog geen schimmel, maar de plek is koud genoeg om die te laten ontstaan. [Isolatie van de koude plek] voorkomt dat."],
-      1: ["De luchtvochtigheid in de ruimte is [structureel] te hoog, waardoor op koude plekken schimmel kan ontstaan. Betere ventilatie is hier de belangrijkste maatregel; lokale isolatie kan daarna alsnog nodig zijn."]
+      1: ["De luchtvochtigheid in de ruimte is [structureel] te hoog, waardoor op koude plekken schimmel kan ontstaan. Betere ventilatie is hier de belangrijkste maatregel; ontstaat er daarna toch schimmel, laat de koude plekken dan opnieuw beoordelen."]
     };
     const GS_TIP = "Controleer koude hoeken regelmatig op zwarte puntjes; verwijder beginnende schimmel met waterstofperoxide (3%) of alcohol, niet met chloor.";
     function standaardDuiding(key = currentTemplateKey) { return isGeenSchimmel(key) ? GS_DUIDING : dossierVoor(key).analysisExtra; }
@@ -2267,9 +2286,93 @@
       "Verwijder zichtbare schimmel met waterstofperoxide (3%) of alcohol, niet met chloor; draag handschoenen.",
       "Zet ventilatieroosters en klepramen open, ook 's nachts, en ventileer extra na douchen en koken."
     ];
+    // ---------- Type 6 met vinkje "Lek van buitenaf (dak, goot of aansluiting)" (v1.5.3) ----------
+    // Zelfde patroon als "Koude plek is raam of kozijn": alleen bij type 6 als hoofdoorzaak.
+    // Optie A wordt herstel van de lekplek, optie B lekdetectie + herstel; optie C (bouwdroging) blijft, met een eigen stap 1.
+    function isLekBuiten(key = currentTemplateKey) { return key === 'lekkage' && currentTemplateKey === 'lekkage' && !!obj.lekBuiten; }
+    const LB_TITEL = "Lekkage van buitenaf";
+    const LB_SUB = "Onafhankelijk advies & plan van aanpak voor het opsporen en herstellen van een lek van buitenaf";
+    const LB_SITUATIE = "Gezien op de plek waar bij regen water binnenkomt: vochtplekken, verkleuring en druppels. Aan de buitenkant bij dezelfde plek: een open of beschadigde aansluiting, kitvoeg of goot.";
+    const LB_OORZAAK = "Regenwater dat via een lekke aansluiting, goot of dakdetail van buitenaf naar binnen loopt; geen leidinglek.";
+    const LB_DUIDING = "Wat we zien past bij regenwater dat op één plek van buitenaf naar binnen loopt, via een aansluiting, goot of dakdetail dat niet meer waterdicht is. Het lekt vooral bij regen en wind, en het water komt vaak op een andere plek binnen tevoorschijn dan waar het lek zit. Een leidinglek of vocht uit de grond ligt minder voor de hand. Duurzaam herstel begint bij de plek waar het water binnenkomt.";
+    const LB_PROBLEM = `Een gevel of dak houdt regenwater buiten zolang de aansluitingen dicht zijn: de kit tussen kozijn en muur, het lood of de waterslag boven een kozijn, de dakgoot en de aansluitingen van een dak of overkapping. Kit droogt uit en scheurt, lood kan loskomen en een goot kan lekken of overlopen.<br><br>
+        Bij regen en wind loopt het water dan door zo'n opening naar binnen. Binnen zoekt het een weg langs kozijnen, balken en koven, en komt het vaak een stuk verderop tevoorschijn. <em>Alleen de binnenkant herstellen helpt daarom niet: zolang de opening buiten blijft, komt het water bij de volgende bui terug.</em>`;
+    const LB_SOLUTION = "De plek waar het water binnenkomt laten herstellen: de aansluiting opnieuw waterdicht maken, zo nodig met lood of een waterslag, en de afvoer van goot of overkapping op orde brengen. Daarna de binnenkant openen, controleren op houtrot en pas afwerken als alles droog is.";
+    const LB_OPTIE_A = {
+      name: "Optie A: Lek herstellen door dakdekker of aannemer",
+      desc: "De plek waar het water binnenkomt herstellen: de aansluiting opnieuw afdichten, zo nodig met lood of een waterslag, en de afvoer van goot of overkapping op orde brengen.",
+      pros: "✓ Pakt de oorzaak aan waar het water binnenkomt<br>✓ Meestal een beperkte, plaatselijke ingreep<br>✕ Werkt alleen als de juiste plek is gevonden"
+    };
+    const LB_OPTIE_B = {
+      name: "Eerst lekdetectie, dan herstel",
+      desc: "Is de plek niet duidelijk, dan spoort een lekzoeker of dakdekker die eerst op, bijvoorbeeld met een sproeitest of een warmtebeeldcamera. Daarna volgt gericht herstel.",
+      pros: "✓ Zekerheid over de plek vóór er hersteld wordt<br>✓ Voorkomt herstel op de verkeerde plek<br>✕ Extra kosten en tijd vooraf"
+    };
+    const LB_STAP3 = `<strong>Stap 3: Binnenkant controleren &amp; afwerken</strong><br>
+        Open de koof of afwerking bij de lekplek en controleer kozijn, latei en balken op houtrot. Werk pas af als alles droog is en het na een regenbui droog blijft.`;
+    const LB_STAPPEN_A = `<strong>Stap 1: Lekplek vaststellen &amp; herstellen</strong><br>
+        Stel vast waar het water binnenkomt, zo nodig met een sproeitest van onder naar boven. Verwijder de oude kit volledig en dicht de aansluiting opnieuw af, met rugvulling bij brede naden. Breng zo nodig lood of een waterslag aan.<br><br>
+        <strong>Stap 2: Afvoer van water regelen</strong><br>
+        Zorg dat water van dak, goot of overkapping niet naar de lekplek loopt, maar via een afvoer wegloopt.<br><br>
+        ` + LB_STAP3;
+    const LB_STAPPEN_B = `<strong>Stap 1: Lekdetectie</strong><br>
+        Laat een lekzoeker of dakdekker de lekplek opsporen, bijvoorbeeld met een sproeitest van onder naar boven of met een warmtebeeldcamera na regen. Laat de gevonden plek vastleggen met foto's.<br><br>
+        <strong>Stap 2: Gericht herstel</strong><br>
+        Herstel de gevonden plek: de aansluiting opnieuw afdichten, lood of een waterslag aanbrengen, of de goot herstellen.<br><br>
+        ` + LB_STAP3;
+    const LB_KOOF = { item: "Koof of afwerking openen en herstellen (ca. 2-3 m)", low: 150, high: 450, inTotal: true };
+    const LB_HOUTROT = { item: "Houtrot in kozijn of latei plaatselijk herstellen", low: 100, high: 500, note: "indien nodig" };
+    const LB_COSTS_A = [
+      { item: "Aansluiting opnieuw afdichten (incl. voorrijden en klimmiddel)", low: 150, high: 350, inTotal: true },
+      LB_KOOF,
+      { item: "Lood of waterslag boven de aansluiting (ca. 1-2 m¹)", low: 200, high: 450, note: "indien nodig" },
+      LB_HOUTROT,
+      { item: "Goot of afvoer van de overkapping herstellen", offerte: true, low: 0, high: 0, note: "optioneel" }
+    ];
+    const LB_COSTS_B = [
+      { item: "Lekdetectie of sproeitest door lekzoeker of dakdekker", low: 150, high: 500, inTotal: true },
+      { item: "Herstel van de gevonden lekplek", offerte: true, low: 0, high: 0, note: "optioneel" },
+      LB_KOOF,
+      LB_HOUTROT
+    ];
+    const LB_CHECK2 = { title: "2. Oude kit volledig weg", desc: "Controleer dat de oude kit is verwijderd en er niet alleen nieuwe kit overheen is gezet." };
+    const LB_CHECK3 = { title: "3. Binnenkant gecontroleerd", desc: "Controleer dat de koof of het plafond is geopend en het hout is gecontroleerd op houtrot, vóór het afwerken." };
+    const LB_CHECKS_A = [
+      { title: "1. Juiste plek hersteld", desc: "Vraag hoe is vastgesteld waar het water binnenkwam, en controleer na een flinke regenbui of het droog blijft." },
+      LB_CHECK2, LB_CHECK3
+    ];
+    const LB_CHECKS_B = [
+      { title: "1. Vastgelegde lekplek", desc: "Vraag om foto's of een verslag van waar het lek is gevonden." },
+      LB_CHECK2, LB_CHECK3
+    ];
+    const LB_C_STAP1 = "Begin pas met drogen als het lek aantoonbaar is hersteld, bijvoorbeeld na een sproeitest of een flinke regenbui zonder nieuwe lekkage.";
+    const LB_MOTIVATIE = {
+      0: ["Het water komt binnen bij [de aansluiting tussen kozijn en muur], waar de kit is gescheurd. Die plek gericht herstellen pakt de oorzaak aan met een beperkte ingreep."],
+      1: ["De plek waar het water binnenkomt is van buitenaf niet met zekerheid aan te wijzen. Een sproeitest of lekdetectie voorkomt dat er op de verkeerde plek wordt hersteld."]
+    };
+    const LB_TIPS = [
+      "Vang druppelend water op en zet spullen bij de lekplek weg.",
+      "Let bij regen op of het lekt; noteer datum en windrichting en maak foto's.",
+      "Houd dakgoten en afvoeren schoon, zodat het water niet overloopt.",
+      "Meld de lekkage bij uw verzekeraar, en bij huur of een appartement ook bij de verhuurder of de VvE."
+    ];
+    function setLekBuiten(val) {
+      obj.lekBuiten = !!val;
+      const lb = document.getElementById('obj_lekBuiten'); if (lb) lb.checked = !!obj.lekBuiten;
+      refreshSamPanel();
+      refreshAdviesPanel();
+      if (typeof refreshTekstPanel === 'function') refreshTekstPanel();
+      rerenderKeepScroll();
+    }
     // Dossier van het huidige type, met de raam/kozijn-teksten als het vinkje aan staat
     function dossierVoor(key = currentTemplateKey) {
       const d = DOSSIERS[key];
+      if (d && isLekBuiten(key)) return Object.assign({}, d, {
+        title: LB_TITEL, sub: LB_SUB,
+        defaultSituation: LB_SITUATIE, problem: LB_PROBLEM, analysisExtra: LB_DUIDING, solution: LB_SOLUTION,
+        options: [LB_OPTIE_A, LB_OPTIE_B, d.options[2]],
+        steps: LB_STAPPEN_A, costs: LB_COSTS_A, totalLabel: "Totaal Optie A (één lekplek)", checks: LB_CHECKS_A
+      });
       if (!d || !isRaamKozijn(key)) return d;
       const checks = d.checks.map((c, i) => RK_CHECKS_A[i] || c);
       return Object.assign({}, d, {
@@ -2293,6 +2396,7 @@
     }
     function standaardOorzaak(key = currentTemplateKey) {
       if (isRaamKozijn(key)) return RK_OORZAAK;
+      if (isLekBuiten(key)) return LB_OORZAAK;
       return (isGeenSchimmel(key) ? GS_OORZAAK : OORZAAK_STANDAARD[key]) || "";
     }
 
@@ -2544,6 +2648,7 @@
       if (key === 'controle') return ctlSoort().tips;
       const t = TIPS_STANDAARD[key] || [];
       if (isRaamKozijn(key)) return RK_TIPS;
+      if (isLekBuiten(key)) return LB_TIPS;
       return isGeenSchimmel(key) ? [GS_TIP].concat(t.slice(1)) : t;
     }
 
@@ -2596,6 +2701,8 @@
       tog('ctl_opnieuwWrap', (c || e) && !!controle.opnieuw);
       tog('gs_wrap', currentTemplateKey === 'schimmel');
       tog('rk_wrap', currentTemplateKey === 'schimmel');
+      tog('lb_wrap', currentTemplateKey === 'lekkage');
+      const lbc = document.getElementById('obj_lekBuiten'); if (lbc) lbc.checked = !!obj.lekBuiten;
       vinkjesType7Bijwerken();
       const lbl = document.getElementById('lbl_oorzaak');
       if (lbl) lbl.textContent = c ? "Uitkomst van de meting in één zin (tik erin om de standaardzin aan te passen)" : "Oorzaak in één zin (tik erin om de standaardzin aan te passen)";
@@ -2748,7 +2855,7 @@
       ],
       lekkage: [
         "Controleer de watermeter: draai alle kranen dicht en kijk of de meter nog doorloopt.",
-        "Meld de lekkage zo snel mogelijk bij uw opstalverzekering en maak foto's van de schade.",
+        "Meld de lekkage zo snel mogelijk bij uw verzekeraar, en bij huur of een appartement ook bij de verhuurder of de VvE. Maak foto's van de schade.",
         "Gebruik de betreffende douche of het bad zo min mogelijk tot de oorzaak bekend is."
       ],
       schimmel: [
@@ -2917,7 +3024,7 @@
     // ============================================================
     // OBJECT, WAARNEMINGEN, MEETPUNTEN & DETAILFOTO'S
     // ============================================================
-    let obj = { type: "", bouwjaar: "", aanwezig: "", aanleiding: "", geenSchimmel: false, raamKozijn: false };
+    let obj = { type: "", bouwjaar: "", aanwezig: "", aanleiding: "", geenSchimmel: false, raamKozijn: false, verhuurder: false, lekBuiten: false };
     let waarnemingen = { lijst: [], overig: "" };
     let detailFotos = [];               // [{ data, bijschrift }], max. 4
     const MAX_DETAILFOTOS = 4, MAX_MEETPUNTEN = 4;
@@ -2926,6 +3033,8 @@
     const WAARNEMING_KEUZES = ['Vochtplekken', 'Zoutuitbloei', 'Schimmelvorming', 'Afbladderende verf / stuc', 'Muffe geur', 'Condens op glas', 'Houtrot', 'Vlekken op gevel'];
     const GEEN_SCHADE = 'Geen zichtbare schade';
     const QUICK_LOC = ['Plint', 'Kimnaad', 'Muurvlak', 'Dagkant', 'Onder vensterbank', 'Hoek buitenmuur', 'Rond leiding', 'Vloer', 'Plafond'];
+    // Tekst die een locatieknop invult (v1.5.3): een leesbare plaatsaanduiding, zodat er niet "– plint" in het rapport staat
+    const QUICK_LOC_TEKST = { 'Plint': 'net boven de plint', 'Kimnaad': 'bij de kimnaad', 'Muurvlak': 'muurvlak', 'Dagkant': 'dagkant', 'Onder vensterbank': 'onder de vensterbank', 'Hoek buitenmuur': 'hoek buitenmuur', 'Rond leiding': 'rond de leiding', 'Vloer': 'vloer', 'Plafond': 'plafond' };
     const QUICK_H = ['5', '10', '20', '50', '100', '150'];
 
     // Dauwpunt (Magnus-formule) in °C
@@ -3110,7 +3219,7 @@
       }
 
       // Geconstateerd probleem ophalen uit de actieve template
-      const currentDossier = DOSSIERS[currentTemplateKey] || DOSSIERS.condensatie;
+      const currentDossier = dossierVoor(currentTemplateKey) || DOSSIERS.condensatie;
       let rawProblem = currentDossier.title || "Bouwfysisch Advies";
 
       // Schoonmaken voor geldige bestandsnaam
@@ -3561,7 +3670,7 @@
             <div class="mt-2.5 space-y-1 text-xs">
               <h2 class="font-bold text-slate-900 uppercase tracking-wider text-[10px] flex items-center gap-1.5 text-emerald-900">
                 <span class="w-4 h-4 rounded bg-emerald-600 text-white text-[9px] font-black flex items-center justify-center">8</span>
-                Wat u nu al zelf kunt doen
+                ${obj.verhuurder ? 'Wat de bewoner nu al kan doen' : 'Wat u nu al zelf kunt doen'}
               </h2>
               <div id="tipsHolder">${getTipsHtml()}</div>
             </div>
@@ -3801,7 +3910,7 @@ ${eerst ? getVolgendeStappenEerstHtml(heeftBijk) : `              <div class="gr
       adviesState = {}; samenvatting = {}; urgentie = { niveau: "", tekst: "" }; fotoData = "";
       controle = { soort: "", herstel: "", opnieuw: false, termijn: "", reden: "" };
       bijkomend = [{ key: "", rec: 0, motivatie: "" }, { key: "", rec: 0, motivatie: "" }]; bijkVolgorde = "";
-      obj = { type: "", bouwjaar: "", aanwezig: "", aanleiding: "", geenSchimmel: false, raamKozijn: false };
+      obj = { type: "", bouwjaar: "", aanwezig: "", aanleiding: "", geenSchimmel: false, raamKozijn: false, verhuurder: false, lekBuiten: false };
       waarnemingen = { lijst: [], overig: "" };
       detailFotos = [];
       kb.mp = [];
@@ -4127,10 +4236,13 @@ ${kopie.outerHTML}
       }
       const sv = (id, v) => { const e = document.getElementById(id); if (e) e.value = v || ""; };
       sv('obj_bouwjaar', obj.bouwjaar); sv('obj_aanwezig', obj.aanwezig); sv('obj_aanleiding', obj.aanleiding);
+      const vh = document.getElementById('obj_verhuurder'); if (vh) vh.checked = !!obj.verhuurder;
       sv('obs_overig', waarnemingen.overig);
       renderObsChips(); renderMpEditor(); renderDfEditor(); updateDpLive();
     }
     function setObj(f, v) { obj[f] = v; updateLocatieBlokken(); updateAdviesBox(); }
+    // Opdrachtgever woont er niet (verhuurder, v1.5.3): H8 richt zich dan op de bewoner
+    function setVerhuurder(v) { obj.verhuurder = !!v; rerenderKeepScroll(); }
 
     function renderObsChips() {
       const box = document.getElementById('obs_chips');
@@ -4220,7 +4332,8 @@ ${kopie.outerHTML}
     function setMpNiveau(i, n) { const p = getMeetpunten()[i]; if (!p) return; p.niveau = p.niveau === n ? "" : n; renderMpEditor(); updateLocatieBlokken(); }
     function mpLoc(i, q) {
       const p = getMeetpunten()[i]; if (!p) return;
-      p.loc = (p.loc || "").trim() ? p.loc.trim() + ' – ' + q.toLowerCase() : q;
+      const t = QUICK_LOC_TEKST[q] || q.toLowerCase();
+      p.loc = (p.loc || "").trim() ? p.loc.trim() + ' – ' + t : t.charAt(0).toUpperCase() + t.slice(1);
       const e = document.getElementById('mp_loc_' + i); if (e) e.value = p.loc;
       updateLocatieBlokken();
     }

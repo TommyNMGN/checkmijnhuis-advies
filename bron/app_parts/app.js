@@ -53,7 +53,7 @@
       adviesState = {}; samenvatting = {}; urgentie = { niveau: "", tekst: "" }; fotoData = "";
       controle = { soort: "", herstel: "", opnieuw: false, termijn: "", reden: "" };
       bijkomend = [{ key: "", rec: 0, motivatie: "" }, { key: "", rec: 0, motivatie: "" }]; bijkVolgorde = "";
-      obj = { type: "", bouwjaar: "", aanwezig: "", aanleiding: "", geenSchimmel: false, raamKozijn: false };
+      obj = { type: "", bouwjaar: "", aanwezig: "", aanleiding: "", geenSchimmel: false, raamKozijn: false, verhuurder: false, lekBuiten: false };
       waarnemingen = { lijst: [], overig: "" };
       detailFotos = [];
       kb.mp = [];
@@ -379,10 +379,13 @@ ${kopie.outerHTML}
       }
       const sv = (id, v) => { const e = document.getElementById(id); if (e) e.value = v || ""; };
       sv('obj_bouwjaar', obj.bouwjaar); sv('obj_aanwezig', obj.aanwezig); sv('obj_aanleiding', obj.aanleiding);
+      const vh = document.getElementById('obj_verhuurder'); if (vh) vh.checked = !!obj.verhuurder;
       sv('obs_overig', waarnemingen.overig);
       renderObsChips(); renderMpEditor(); renderDfEditor(); updateDpLive();
     }
     function setObj(f, v) { obj[f] = v; updateLocatieBlokken(); updateAdviesBox(); }
+    // Opdrachtgever woont er niet (verhuurder, v1.5.3): H8 richt zich dan op de bewoner
+    function setVerhuurder(v) { obj.verhuurder = !!v; rerenderKeepScroll(); }
 
     function renderObsChips() {
       const box = document.getElementById('obs_chips');
@@ -472,7 +475,8 @@ ${kopie.outerHTML}
     function setMpNiveau(i, n) { const p = getMeetpunten()[i]; if (!p) return; p.niveau = p.niveau === n ? "" : n; renderMpEditor(); updateLocatieBlokken(); }
     function mpLoc(i, q) {
       const p = getMeetpunten()[i]; if (!p) return;
-      p.loc = (p.loc || "").trim() ? p.loc.trim() + ' – ' + q.toLowerCase() : q;
+      const t = QUICK_LOC_TEKST[q] || q.toLowerCase();
+      p.loc = (p.loc || "").trim() ? p.loc.trim() + ' – ' + t : t.charAt(0).toUpperCase() + t.slice(1);
       const e = document.getElementById('mp_loc_' + i); if (e) e.value = p.loc;
       updateLocatieBlokken();
     }
