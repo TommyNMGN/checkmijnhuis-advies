@@ -509,7 +509,7 @@
       { key: "rcm",   naam: "PCE-RCM 16",          functie: "temperatuur, RV, CO₂, fijnstof en TVOC" },
       { key: "vm128", naam: "Metofix VM128 bolmeter", functie: "indicatieve dieptemeting materiaalvocht" },
       { key: "romus", naam: "Romus Mini pinmeter",  functie: "oppervlakkig materiaalvocht, relatief" },
-      { key: "testo", naam: "Testo 835-H1",        functie: "oppervlaktetemperatuur, opsporen koude plekken" },
+      { key: "testo", naam: "Testo 835-H1",        functie: "oppervlaktetemperatuur en dauwpunt" },
       { key: "cam",   naam: "HIKMICRO B01S",       functie: "thermografie, ter ondersteuning" }
     ];
 
@@ -660,7 +660,7 @@
 
     function kbIsIncomplete() {
       if (!kb.show) return false;
-      return !kb.buitenRV.trim() || !kb.binnenRV.trim() || !kb.buitenT.trim() || !kb.binnenT.trim() || !kb.lucht || !getMeetpunten().some(p => p.niveau);
+      return !kb.buitenRV.trim() || !kb.binnenRV.trim() || !kb.buitenT.trim() || !kb.binnenT.trim() || !kb.lucht || !getMeetpunten().some(mpIngevuld);
     }
 
     // AUTOMATISCHE PAGINAVULLING
@@ -797,7 +797,7 @@
         if (BK.length) w.push("INFO|Controleer dat elke <strong>bijkomende oorzaak</strong> wordt onderbouwd door een meetpunt, waarneming of foto in het rapport, en dat je hem ter plaatse met de klant hebt besproken.");
       }
       if (key === 'controle') {
-        const mpc = getMeetpunten().map(p => p.niveau).filter(Boolean);
+        const mpc = getMeetpunten().filter(p => !isOppMp(p)).map(p => p.niveau).filter(Boolean);
         if (!(controle.herstel || "").trim()) w.push("Vul bij stap 6 de <strong>eerdere klacht en het herstel</strong> in (wat, door wie, wanneer).");
         if (mpc.some(n => n === 'verhoogd' || n === 'nat')) w.push("Er zijn meetpunten als <strong>verhoogd of nat</strong> genoteerd. Klopt de uitkomst dan nog, en is een controlemeting het juiste type? Pas de uitkomst aan of kies een ander type advies.");
         if (mpc.length && !mpc.includes('droog')) w.push("INFO|Tip: meet bij een controlemeting ook een <strong>droge referentieplek</strong>, zodat de uitkomst goed onderbouwd is.");
@@ -805,7 +805,14 @@
       }
       if (key !== 'controle' && getAdvies(key).rec === EERST && !opnieuwTermijn()) w.push("INFO|Je adviseert nog geen maatregel. Vink in stap 7 <strong>opnieuw meten</strong> aan en vul de <strong>termijn</strong> in, dan staat die op pagina 1 en bij de volgende stappen.");
       if (key !== 'controle' && !urgentie.niveau) w.push("Kies de <strong>urgentie</strong> voor de samenvatting op pagina 1.");
-      if (kb.show && getMeetpunten().filter(p => p.niveau).length < 3) w.push("Er zijn minder dan 3 <strong>meetpunten</strong> ingevuld. Meet bij voorkeur op 3 à 4 plekken, waaronder één droge referentie; dat maakt het rapport sterker.");
+      if (kb.show && getMeetpunten().filter(mpIngevuld).length < 3) w.push("Er zijn minder dan 3 <strong>meetpunten</strong> ingevuld. Meet bij voorkeur op 3 à 4 plekken, waaronder één droge referentie; dat maakt het rapport sterker.");
+      if (kb.show) {
+        // Oppervlaktemetingen (v1.5.2)
+        const opp = getMeetpunten().filter(p => isOppMp(p) && mpGetal(p.oppTemp) !== null);
+        const lucht = mpGetal(kb.binnenT);
+        if (lucht !== null && opp.some(p => mpGetal(p.oppTemp) > lucht)) w.push("INFO|Het oppervlak is warmer dan de lucht. Klopt de meting?");
+        if (opp.some(p => mpGetal(p.dauwpunt) === null) && dauwpunt(kb.binnenT, kb.binnenRV) === null) w.push("INFO|Vul het dauwpunt in of de temperatuur en RV bij stap 3.");
+      }
       if (!(getSam(key).tips || "").trim()) w.push("INFO|De tips bij 'Wat u zelf kunt doen' zijn nog de standaardtips. Heb je ter plaatse eigen tips gegeven, zet die er dan in.");
       if (key !== 'controle' && !(getSam(key).oorzaak || "").trim()) w.push("De <strong>oorzaak</strong> op pagina 1 is nog de standaardzin van het dossier. Klopt die voor deze woning? Pas hem anders aan bij 'Oorzaak in één zin'.");
       if (isGeenSchimmel(key) && (waarnemingen.lijst || []).includes('Schimmelvorming')) w.push("Je hebt <strong>geen schimmel aangetroffen</strong> aangevinkt, maar bij de waarnemingen staat <strong>Schimmelvorming</strong>. Pas een van beide aan.");
@@ -823,7 +830,7 @@
       if (/\[[^\]]*\]/.test(sit + duid)) w.push("In de situatie of duiding staat nog tekst tussen [haken].");
 
       if (kb.show) {
-        const constr = getMeetpunten().map(p => p.niveau).filter(Boolean);
+        const constr = getMeetpunten().filter(p => !isOppMp(p)).map(p => p.niveau).filter(Boolean);
         const allDry = constr.length > 0 && constr.every(c => c === 'droog');
         if (allDry && ['opstijgend', 'doorslaand', 'lateraal', 'lekkage'].includes(key)) {
           w.push("De <strong>constructie</strong> is overal als droog genoteerd, terwijl dit dossier uitgaat van vocht in de constructie. Vermeld waar het vocht wél zit, of licht in de duiding toe waarom het nu droog is (bijv. weersafhankelijk).");
@@ -2899,6 +2906,41 @@
       if (!Array.isArray(kb.mp)) kb.mp = [];
       return kb.mp;
     }
+    // Soort meetpunt (v1.5.2): 'vocht' (materiaalvocht, standaard; ook oude dossiers) of 'oppervlak'.
+    // Let op: het oude veld 'opp' (van vóór 13 okt. 2026) wordt bewust niet gebruikt; de oppervlaktetemperatuur staat in 'oppTemp'.
+    function isOppMp(p) { return !!p && p.soort === 'oppervlak'; }
+    function mpGetal(v) {
+      const x = parseFloat(String(v == null ? "" : v).replace(',', '.'));
+      return isNaN(x) ? null : x;
+    }
+    // Dauwpunt van een oppervlakmeetpunt: ingevuld, anders berekend uit temperatuur en RV van stap 3
+    function mpDauwpunt(p) {
+      const d = mpGetal(p.dauwpunt);
+      if (d !== null) return { waarde: d, berekend: false };
+      const b = dauwpunt(kb.binnenT, kb.binnenRV);
+      return b === null ? null : { waarde: b, berekend: true };
+    }
+    // Vochtigheid tegen het oppervlak in % (Magnus 17,62 / 243,12), afgerond, maximaal 100
+    function oppRV(ts, td) {
+      if (ts === null || td === null || ts === undefined || td === undefined) return null;
+      if (ts <= td) return 100;
+      const e = t => Math.exp((17.62 * t) / (243.12 + t));
+      return Math.min(100, Math.round(100 * e(td) / e(ts)));
+    }
+    function mpOppRV(p) {
+      const d = mpDauwpunt(p);
+      return d ? oppRV(mpGetal(p.oppTemp), d.waarde) : null;
+    }
+    // Indeling 70% / 80% (besluit 1 dec. 2026); kleur in het rapport als droog / verhoogd / nat
+    function oppKlasse(rv) {
+      if (rv === null) return null;
+      if (rv >= 100) return { label: "Condens", kleur: "nat" };
+      if (rv >= 80) return { label: "Kans op schimmel", kleur: "nat" };
+      if (rv >= 70) return { label: "Verhoogd", kleur: "verhoogd" };
+      return { label: "Laag", kleur: "droog" };
+    }
+    function mpIngevuld(p) { return isOppMp(p) ? mpGetal(p.oppTemp) !== null : !!p.niveau; }
+    const MP_METER = { pin: "pinmeter", bol: "bolmeter" };
     // Oude adviezen (twee constructievelden) omzetten naar meetpunten
     function migreerMeetpunten() {
       if (Array.isArray(kb.mp) && kb.mp.length) return;
@@ -2936,18 +2978,19 @@
 
     // Meetpuntentabel in de kernbevindingen
     function getMeetpuntenHtml() {
-      const mp = getMeetpunten().filter(p => p.niveau || (p.loc || "").trim());
+      const mp = getMeetpunten().filter(p => mpIngevuld(p) || (p.loc || "").trim());
       if (!mp.length) return "";
+      const metOpp = mp.some(isOppMp);
       const rows = mp.map((p, i) => `<tr class="border-t border-slate-100">
           <td class="px-2 py-1 text-slate-500 w-5">${i + 1}</td>
           <td class="px-2 py-1 text-slate-800">${escHtml(p.loc) || '<span class="text-slate-400">—</span>'}</td>
           <td class="px-2 py-1 text-slate-700 whitespace-nowrap">${(p.h || "").replace(/\s*cm\s*$/i, '').trim() ? escHtml(p.h.replace(/\s*cm\s*$/i, '').trim()) + ' cm' : '—'}</td>
-          <td class="px-2 py-1">${kbBadge(p.niveau)}</td>
+          <td class="px-2 py-1">${mpResultaatHtml(p)}</td>
         </tr>`).join('');
       return `<div class="border-t border-slate-200 bg-white">
         <table class="w-full text-left text-[9px]">
           <thead class="text-[7.5px] uppercase text-slate-400 font-bold">
-            <tr><th class="px-2 pt-1.5 w-5">#</th><th class="px-2 pt-1.5">Meetpunt</th><th class="px-2 pt-1.5">Hoogte</th><th class="px-2 pt-1.5">Materiaalvocht (relatief)</th></tr>
+            <tr><th class="px-2 pt-1.5 w-5">#</th><th class="px-2 pt-1.5">Meetpunt</th><th class="px-2 pt-1.5">Hoogte</th><th class="px-2 pt-1.5">${metOpp ? 'Resultaat · % = vochtigheid tegen het oppervlak; schimmel vanaf ca. 70%' : 'Materiaalvocht (relatief)'}</th></tr>
           </thead>
           <tbody>${rows}</tbody>
         </table>
@@ -2955,6 +2998,22 @@
       </div>`;
     }
 
+
+    // Resultaatcel van één meetpunt
+    function mpResultaatHtml(p) {
+      if (!isOppMp(p)) {
+        const m = MP_METER[p.meter] || "";
+        const w = String(p.waarde || "").trim();
+        const extra = m ? ` <span class="text-slate-600 whitespace-nowrap">· ${m}${w ? ' ' + escHtml(w) : ''}</span>` : "";
+        return kbBadge(p.niveau) + extra;
+      }
+      const ts = mpGetal(p.oppTemp);
+      if (ts === null) return kbBadge("");
+      const d = mpDauwpunt(p), rv = d ? oppRV(ts, d.waarde) : null, k = oppKlasse(rv);
+      const cls = k ? KB_LEVELS[k.kleur].cls : "border-slate-300 bg-slate-100 text-slate-600";
+      const txt = fmt1(ts) + " °C" + (d ? " · dauwpunt " + fmt1(d.waarde) + " °C · " + rv + "%" : "");
+      return `<span class="inline-block px-1.5 py-px rounded border ${cls} font-bold text-[8.5px] whitespace-nowrap">${txt}</span>`;
+    }
 
     // Detailfoto's met bijschrift
     function getFotosHtml() {

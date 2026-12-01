@@ -189,6 +189,11 @@ R('''    /* Print Stijlen */''', '''    /* ---------- web-app ---------- */
     .seg button.on-droog { background:#059669; border-color:#059669; color:#fff; }
     .seg button.on-verhoogd { background:#d97706; border-color:#d97706; color:#fff; }
     .seg button.on-nat { background:#dc2626; border-color:#dc2626; color:#fff; }
+    .seg.seg2 { grid-template-columns:repeat(2,1fr); }
+    .seg button.on-soort { background:#f59e0b; border-color:#f59e0b; color:#020617; }
+    .mp-twee { display:grid; grid-template-columns:1fr 1fr; gap:6px; align-items:end; }
+    .mp-live { font-size:12px; font-weight:600; color:#94a3b8; }
+    .mp-live.mp-droog { color:#34d399; } .mp-live.mp-verhoogd { color:#fbbf24; } .mp-live.mp-nat { color:#f87171; }
     .mini-chip { padding:4px 8px; border-radius:999px; border:1px solid #334155; color:#94a3b8; font-size:12px; }
 
     /* geen inzoomen op iPhone bij het aantikken van een veld */

@@ -401,7 +401,23 @@ ${kopie.outerHTML}
     }
     function setObsOverig(v) { waarnemingen.overig = v; updateLocatieBlokken(); }
 
-    function updateDpLive() {}
+    // Live uitkomst bij oppervlakmeetpunten; ook bij wijziging van temperatuur of RV in stap 3
+    function mpLiveTekst(p) {
+      if (mpGetal(p.oppTemp) === null) return "Vul de oppervlaktetemperatuur in.";
+      const d = mpDauwpunt(p);
+      if (!d) return "Vul het dauwpunt in of de temperatuur en RV bij stap 3.";
+      const rv = mpOppRV(p), k = oppKlasse(rv);
+      return `≈ ${rv}% tegen het oppervlak · ${k.label.toLowerCase()}` + (d.berekend ? ` (dauwpunt ${fmt1(d.waarde)} °C berekend uit het binnenklimaat)` : "");
+    }
+    function updateDpLive() {
+      getMeetpunten().forEach((p, i) => {
+        const e = document.getElementById('mp_live_' + i);
+        if (!e || !isOppMp(p)) return;
+        const k = oppKlasse(mpOppRV(p));
+        e.textContent = mpLiveTekst(p);
+        e.className = 'mp-live' + (k ? ' mp-' + k.kleur : '');
+      });
+    }
 
 
     function renderMpEditor() {
@@ -414,16 +430,30 @@ ${kopie.outerHTML}
             <span class="text-[13px] font-bold text-white">Meetpunt ${i + 1}</span>
             <button type="button" onclick="removeMeetpunt(${i})" class="p-1.5 text-slate-400" title="Verwijderen"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
           </div>
+          <div class="seg seg2">${[['vocht', 'Materiaalvocht'], ['oppervlak', 'Oppervlak']].map(([k, l]) => `<button type="button" class="${(isOppMp(p) ? 'oppervlak' : 'vocht') === k ? 'on-soort' : ''}" onclick="setMpSoort(${i}, '${k}')">${l}</button>`).join('')}</div>
           <input type="text" class="kb-inp" placeholder="Locatie, bijv. hoek buitenmuur slaapkamer" value="${escHtml(p.loc || '')}" oninput="setMp(${i}, 'loc', this.value)" id="mp_loc_${i}">
           <div class="flex flex-wrap gap-1">${QUICK_LOC.map(q => `<button type="button" class="mini-chip" onclick="mpLoc(${i}, '${q}')">${q}</button>`).join('')}</div>
           <div><label class="kb-lbl">Hoogte (cm)</label><input type="text" inputmode="numeric" class="kb-inp" value="${escHtml(p.h || '')}" oninput="setMp(${i}, 'h', this.value)" id="mp_h_${i}"></div>
           <div class="flex flex-wrap gap-1">${QUICK_H.map(q => `<button type="button" class="mini-chip" onclick="mpH(${i}, '${q}')">${q} cm</button>`).join('')}</div>
+          ${isOppMp(p) ? `
+          <div class="mp-twee">
+            <div><label class="kb-lbl">Oppervlak (°C)</label><input type="text" inputmode="decimal" class="kb-inp" value="${escHtml(p.oppTemp || '')}" oninput="setMpOpp(${i}, 'oppTemp', this.value)" id="mp_ts_${i}"></div>
+            <div><label class="kb-lbl">Dauwpunt (°C, optioneel)</label><input type="text" inputmode="decimal" class="kb-inp" value="${escHtml(p.dauwpunt || '')}" oninput="setMpOpp(${i}, 'dauwpunt', this.value)" id="mp_td_${i}"></div>
+          </div>
+          <p id="mp_live_${i}" class="mp-live"></p>` : `
           <div><label class="kb-lbl">Materiaalvocht</label>
             <div class="seg">${['droog', 'verhoogd', 'nat'].map(n => `<button type="button" class="${p.niveau === n ? 'on-' + n : ''}" onclick="setMpNiveau(${i}, '${n}')">${n[0].toUpperCase() + n.slice(1)}</button>`).join('')}</div>
           </div>
+          <div><label class="kb-lbl">Meter en waarde (optioneel)</label>
+            <div class="mp-twee">
+              <div class="seg seg2">${[['pin', 'Pinmeter'], ['bol', 'Bolmeter']].map(([k, l]) => `<button type="button" class="${p.meter === k ? 'on-soort' : ''}" onclick="setMpMeter(${i}, '${k}')">${l}</button>`).join('')}</div>
+              <input type="text" inputmode="decimal" maxlength="8" class="kb-inp" placeholder="waarde" value="${escHtml(p.waarde || '')}" oninput="setMp(${i}, 'waarde', this.value)" id="mp_w_${i}">
+            </div>
+          </div>`}
         </div>`).join('');
       const add = document.getElementById('mp_add');
       if (add) add.style.display = mp.length >= MAX_MEETPUNTEN ? 'none' : '';
+      updateDpLive();
       if (window.lucide) lucide.createIcons();
     }
     function updateMpDelta(i) {}
@@ -431,11 +461,14 @@ ${kopie.outerHTML}
     function addMeetpunt() {
       const mp = getMeetpunten();
       if (mp.length >= MAX_MEETPUNTEN) return;
-      mp.push({ loc: "", h: "", niveau: "", opp: "" });
+      mp.push({ loc: "", h: "", niveau: "", opp: "", soort: "vocht", meter: "", waarde: "", oppTemp: "", dauwpunt: "" });
       renderMpEditor(); updateLocatieBlokken();
     }
     function removeMeetpunt(i) { getMeetpunten().splice(i, 1); renderMpEditor(); updateLocatieBlokken(); }
     function setMp(i, f, v) { const p = getMeetpunten()[i]; if (!p) return; p[f] = v; updateLocatieBlokken(); }
+    function setMpSoort(i, k) { const p = getMeetpunten()[i]; if (!p) return; p.soort = k; renderMpEditor(); updateLocatieBlokken(); }
+    function setMpMeter(i, k) { const p = getMeetpunten()[i]; if (!p) return; p.meter = p.meter === k ? "" : k; renderMpEditor(); updateLocatieBlokken(); }
+    function setMpOpp(i, f, v) { const p = getMeetpunten()[i]; if (!p) return; p[f] = v; updateDpLive(); updateLocatieBlokken(); }
     function setMpNiveau(i, n) { const p = getMeetpunten()[i]; if (!p) return; p.niveau = p.niveau === n ? "" : n; renderMpEditor(); updateLocatieBlokken(); }
     function mpLoc(i, q) {
       const p = getMeetpunten()[i]; if (!p) return;
