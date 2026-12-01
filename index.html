@@ -1501,7 +1501,7 @@
       schoorsteen: ["één schoorsteenboezem over twee verdiepingen", "één schoorsteenboezem over twee verdiepingen, ca. 8-10 m² stucwerk", "één schoorsteenboezem over twee verdiepingen, ca. 8-10 m² wand"]
     };
     // bij "Lek van buitenaf" (v1.5.3) eigen uitgangspunten voor optie A en B
-    function prijsBasis(key, i) { if (isLekBuiten(key) && i < 2) return "één lekplek"; return ((PRIJS_BASIS[key] || [])[i]) || ""; }
+    function prijsBasis(key, i) { if (isLekBuiten(key) && i < 2) return i === 1 ? "één lekplek, excl. herstel" : "één lekplek"; return ((PRIJS_BASIS[key] || [])[i]) || ""; }
 
     const MOTIVATIE_SJABLONEN = {
       condensatie: [
@@ -2331,7 +2331,7 @@
     ];
     const LB_COSTS_B = [
       { item: "Lekdetectie of sproeitest door lekzoeker of dakdekker", low: 150, high: 500, inTotal: true },
-      { item: "Herstel van de gevonden lekplek", offerte: true, low: 0, high: 0, note: "optioneel" },
+      { item: "Herstel van de gevonden lekplek", offerte: true, low: 0, high: 0 },
       LB_KOOF,
       LB_HOUTROT
     ];
