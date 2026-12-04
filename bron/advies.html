@@ -907,7 +907,7 @@
         if (typeof s.bijkVolgorde === 'string') bijkVolgorde = s.bijkVolgorde;
         if (s.controle && typeof s.controle === 'object') controle = Object.assign({ soort: "", herstel: "", opnieuw: false, termijn: "", reden: "" }, s.controle);
         if (typeof s.fotoData === 'string' && s.fotoData.startsWith('data:image/')) fotoData = s.fotoData;
-        if (s.obj && typeof s.obj === 'object') obj = Object.assign({ type: "", bouwjaar: "", aanwezig: "", aanleiding: "", geenSchimmel: false, raamKozijn: false, verhuurder: false, lekBuiten: false }, s.obj);
+        if (s.obj && typeof s.obj === 'object') obj = Object.assign({ type: "", bouwjaar: "", aanwezig: "", aanleiding: "", geenSchimmel: false, raamKozijn: false, verhuurder: false, lekBuiten: false, wtwCentraal: false }, s.obj);
         if (s.waarnemingen && typeof s.waarnemingen === 'object') waarnemingen = { lijst: Array.isArray(s.waarnemingen.lijst) ? s.waarnemingen.lijst : [], overig: s.waarnemingen.overig || "" };
         if (Array.isArray(s.detailFotos)) detailFotos = s.detailFotos.filter(f => f && typeof f.data === 'string' && f.data.startsWith('data:image/')).slice(0, MAX_DETAILFOTOS);
         migreerMeetpunten();
@@ -1464,7 +1464,7 @@
       schoorsteen: ["één schoorsteenboezem over twee verdiepingen", "één schoorsteenboezem over twee verdiepingen, ca. 8-10 m² stucwerk", "één schoorsteenboezem over twee verdiepingen, ca. 8-10 m² wand"]
     };
     // bij "Lek van buitenaf" (v1.5.3) eigen uitgangspunten voor optie A en B
-    function prijsBasis(key, i) { if (isLekBuiten(key) && i < 2) return i === 1 ? "één lekplek, excl. herstel" : "één lekplek"; return ((PRIJS_BASIS[key] || [])[i]) || ""; }
+    function prijsBasis(key, i) { if (isWtwCentraal(key) && i === 1) return isGeenSchimmel(key) ? "één centrale unit voor de woning" : "één centrale unit voor de woning, plus reiniging van één kamer"; if (isLekBuiten(key) && i < 2) return i === 1 ? "één lekplek, excl. herstel" : "één lekplek"; return ((PRIJS_BASIS[key] || [])[i]) || ""; }
 
     const MOTIVATIE_SJABLONEN = {
       condensatie: [
@@ -1585,6 +1585,10 @@
     function motivatieSjablonen(key, rec) {
       if (rec === "none") return MOTIVATIE_GEEN_VOORKEUR;
       if (rec === EERST) return MOTIVATIE_EERST;
+      if (isWtwCentraal(key) && rec === 1) return [isGeenSchimmel(key) ? WC_MOTIVATIE_GS : WC_MOTIVATIE].concat(motivatieSjablonenBasis(key, rec));
+      return motivatieSjablonenBasis(key, rec);
+    }
+    function motivatieSjablonenBasis(key, rec) {
       if (isGeenSchimmel(key) && GS_MOTIVATIE[rec]) return GS_MOTIVATIE[rec];
       if (isRaamKozijn(key) && RK_MOTIVATIE[rec]) return RK_MOTIVATIE[rec];
       if (isLekBuiten(key) && LB_MOTIVATIE[rec]) return LB_MOTIVATIE[rec];
@@ -2165,6 +2169,7 @@
       const d = dossierVoor(key);
       const u = idx > 0 && OPTIE_UITWERKING[key] && OPTIE_UITWERKING[key][idx];
       let inhoud = u || { solution: d.solution, steps: d.steps, costs: d.costs, totalLabel: d.totalLabel, checks: d.checks };
+      if (isWtwCentraal(key) && idx === 1) inhoud = metWtwCentraal(inhoud, key);
       if (isRaamKozijn(key) && idx === 1) inhoud = Object.assign({}, inhoud, {
         steps: inhoud.steps.replace(/Controleer na het stookseizoen of de schimmel wegblijft;[^<]*$/, RK_B_STAP3_SLOT),
         checks: inhoud.checks.map(c => /^3\. Controle na de winter/.test(c.title) ? RK_B_CHECK3 : c)
@@ -2249,6 +2254,51 @@
       "Verwijder zichtbare schimmel met waterstofperoxide (3%) of alcohol, niet met chloor; draag handschoenen.",
       "Zet ventilatieroosters en klepramen open, ook 's nachts, en ventileer extra na douchen en koken."
     ];
+
+    // ---------- Type 7 optie B: uitvoering "Centraal" (v1.5.5) ----------
+    // Schakelaar in stap 7 (obj.wtwCentraal), alleen bij type 7 als hoofdoorzaak en optie B gekozen.
+    // Decentraal (standaard) is tekst voor tekst gelijk aan v1.5.4. De vinkjes "Geen schimmel" en
+    // "Raam of kozijn" werken er gewoon overheen (stap 1, schimmelreiniging, slot van stap 3, controlepunt 3).
+    function isWtwCentraal(key = currentTemplateKey) { return key === 'schimmel' && currentTemplateKey === 'schimmel' && !!obj.wtwCentraal && getAdvies(key).rec === 1; }
+    const WC_OPTIE_B = {
+      name: "Centrale ventilatie met warmteterugwinning",
+      desc: "Eén centrale unit, bijvoorbeeld op zolder, die verse lucht in de woon- of slaapkamers blaast en vochtige lucht afzuigt in badkamer, toilet of keuken, met warmteterugwinning.",
+      pros: "✓ Eén systeem voor meerdere kamers<br>✓ Voert vocht direct af uit de badkamer<br>✕ Hogere investering; kanalen nodig<br>✕ De koude plek zelf blijft bestaan"
+    };
+    const WC_SOLUTION = "De luchtvochtigheid in de kamers verlagen met één centrale ventilatie-unit die verse lucht inblaast en vochtige lucht afzuigt, en de schimmel verwijderen. De koude plek zelf blijft bestaan; controleer daarom na de winter of de schimmel wegblijft.";
+    const WC_STAP23 = `<strong>Stap 2: Centrale unit en kanalen plaatsen</strong><br>
+          Plaats de unit bereikbaar voor onderhoud, met vochtsturing, condensafvoer, vorstbeveiliging en zomerstand (bypass). Blaas verse lucht in de woon- of slaapkamers en zuig af in de natte ruimten. Isoleer kanalen in onverwarmde ruimten dampdicht, zodat er geen condens ontstaat. Sluit de roosters in de ruimten die het systeem bedient. De plaats van de unit, de kanalen en de luchthoeveelheden bepaalt de installateur.<br><br>
+          <strong>Stap 3: Inregelen en controleren</strong><br>
+          Laat het systeem inregelen en spreek af wie de filters vervangt. Controleer na het stookseizoen of de schimmel wegblijft; zo niet, laat de ventilatie en de koude plekken opnieuw beoordelen.`;
+    // bedrag = optelsom van de vier regels van type 1 optie C (centrale balansventilatie): € 5.500–9.500
+    const WC_UNIT = { item: "Centrale WTW incl. kanalen, bouwkundig werk & inregelen", low: 5500, high: 9500, inTotal: true };
+    const WC_CHECK2 = { title: "2. Ingeregeld en stil", desc: "Controleer dat het systeem is ingeregeld en in de basisstand niet hoorbaar is in de slaapkamers." };
+    const WC_MOTIVATIE = "De schimmel zit in meerdere kamers. Eén centrale ventilatie-unit met warmteterugwinning blaast verse lucht in [de slaapkamers] en zuigt vochtige lucht af in [de badkamer], ook 's nachts en zonder dat u erop hoeft te letten. Komt de schimmel daarna toch terug, laat de koude plekken dan opnieuw beoordelen.";
+    const WC_MOTIVATIE_GS = "Meerdere kamers hebben koude plekken waar schimmel kan ontstaan. Eén centrale ventilatie-unit met warmteterugwinning blaast verse lucht in [de slaapkamers] en zuigt vochtige lucht af in [de badkamer], ook 's nachts en zonder dat u erop hoeft te letten. Ontstaat er daarna toch schimmel, laat de koude plekken dan opnieuw beoordelen.";
+    function metWtwCentraal(o, key) {
+      return Object.assign({}, o, {
+        solution: WC_SOLUTION,
+        steps: o.steps.replace(/<strong>Stap 2:[\s\S]*$/, WC_STAP23),
+        costs: o.costs.map(c => /^Decentrale WTW-unit/.test(c.item) ? WC_UNIT : c),
+        totalLabel: isGeenSchimmel(key) ? "Totaal Optie B (centrale unit voor de woning)" : "Totaal Optie B (centrale unit + reiniging één kamer)",
+        checks: o.checks.map(c => /^2\. Geluid in slaapkamer/.test(c.title) ? WC_CHECK2 : c)
+      });
+    }
+    function setWtwCentraal(val) {
+      obj.wtwCentraal = !!val;
+      refreshAdviesPanel();
+      refreshSamPanel();
+      if (typeof refreshTekstPanel === 'function') refreshTekstPanel();
+      rerenderKeepScroll();
+    }
+    function wtwSchakelaarBijwerken() {
+      const w = document.getElementById('wtw_wrap');
+      if (!w) return;
+      const zien = !isControle() && currentTemplateKey === 'schimmel' && getAdvies().rec === 1;
+      w.classList.toggle('hidden', !zien);
+      const seg = document.getElementById('wtw_seg');
+      if (seg) seg.innerHTML = [[false, 'Decentraal'], [true, 'Centraal']].map(([v, l]) => `<button type="button" class="${!!obj.wtwCentraal === v ? 'on-soort' : ''}" onclick="setWtwCentraal(${v})">${l}</button>`).join('');
+    }
     // ---------- Type 6 met vinkje "Lek van buitenaf (dak, goot of aansluiting)" (v1.5.3) ----------
     // Zelfde patroon als "Koude plek is raam of kozijn": alleen bij type 6 als hoofdoorzaak.
     // Optie A wordt herstel van de lekplek, optie B lekdetectie + herstel; optie C (bouwdroging) blijft, met een eigen stap 1.
@@ -2328,7 +2378,13 @@
       rerenderKeepScroll();
     }
     // Dossier van het huidige type, met de raam/kozijn-teksten als het vinkje aan staat
+    // en bij type 7 optie B "Centraal" (v1.5.5) de naam, omschrijving en voor- en nadelen van de centrale unit
     function dossierVoor(key = currentTemplateKey) {
+      const d = dossierVoorBasis(key);
+      if (!d || !isWtwCentraal(key)) return d;
+      return Object.assign({}, d, { options: [d.options[0], WC_OPTIE_B, d.options[2]] });
+    }
+    function dossierVoorBasis(key = currentTemplateKey) {
       const d = DOSSIERS[key];
       if (d && isLekBuiten(key)) return Object.assign({}, d, {
         title: LB_TITEL, sub: LB_SUB,
@@ -2667,6 +2723,7 @@
       tog('lb_wrap', currentTemplateKey === 'lekkage');
       const lbc = document.getElementById('obj_lekBuiten'); if (lbc) lbc.checked = !!obj.lekBuiten;
       vinkjesType7Bijwerken();
+      wtwSchakelaarBijwerken();
       const lbl = document.getElementById('lbl_oorzaak');
       if (lbl) lbl.textContent = c ? "Uitkomst van de meting in één zin (tik erin om de standaardzin aan te passen)" : "Oorzaak in één zin (tik erin om de standaardzin aan te passen)";
       const sv = (id, v) => { const e = document.getElementById(id); if (e) e.value = v || ""; };
@@ -2987,7 +3044,7 @@
     // ============================================================
     // OBJECT, WAARNEMINGEN, MEETPUNTEN & DETAILFOTO'S
     // ============================================================
-    let obj = { type: "", bouwjaar: "", aanwezig: "", aanleiding: "", geenSchimmel: false, raamKozijn: false, verhuurder: false, lekBuiten: false };
+    let obj = { type: "", bouwjaar: "", aanwezig: "", aanleiding: "", geenSchimmel: false, raamKozijn: false, verhuurder: false, lekBuiten: false, wtwCentraal: false };
     let waarnemingen = { lijst: [], overig: "" };
     let detailFotos = [];               // [{ data, bijschrift }], max. 4
     const MAX_DETAILFOTOS = 4, MAX_MEETPUNTEN = 4;
