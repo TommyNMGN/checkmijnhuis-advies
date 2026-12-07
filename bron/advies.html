@@ -212,6 +212,8 @@
             <option value="schimmel">7. Schimmel op koude plekken</option>
             <option value="schoorsteen">8. Vochtvlekken bij een oud rookkanaal</option>
             <option value="controle">9. Controlemeting na herstel</option>
+            <option value="dakcondensatie">10. Inwendige condensatie in het dak</option>
+            <option value="inregening">11. Inregening via pannendak of dakaansluiting</option>
           </select>
 
           <!-- DOWNLOAD HTML VOOR BUREAUBLAD -->
@@ -829,6 +831,10 @@
       if (isRaamKozijn(key) && getAdvies(key).rec === 2) w.push("Wandverwarming past meestal niet bij een raam of kozijn. Kies optie A of B, of licht de keuze toe in de motivatie.");
       if (isRaamKozijn(key) && !(waarnemingen.lijst || []).includes('Schimmelvorming')) w.push("INFO|Leg de schimmel bij het raam vast met een foto of waarneming.");
       if (isLekBuiten(key)) w.push("INFO|Leg de lekplek aan de buitenkant vast met een foto, zodat zichtbaar is waar het water binnenkomt.");
+      // Types 10 en 11 (v1.6.0)
+      if (key === 'dakcondensatie' && getAdvies(key).rec === 2) w.push("INFO|Plaatselijk herstel lost dit probleem vaak niet helemaal op. Licht de keuze toe in de motivatie.");
+      if (key === 'dakcondensatie' && num(kb.binnenRV) > 70) w.push("INFO|De luchtvochtigheid is hoog; overweeg type 1 als bijkomende oorzaak.");
+      if (key === 'inregening') w.push("INFO|Leg de vermoedelijke lekplek of aansluiting aan de buitenkant vast met een foto.");
       if (isGeenSchimmel(key) && duid && /schimmel/i.test(duid)) w.push("Je hebt <strong>geen schimmel aangetroffen</strong> aangevinkt. Controleer of je eigen <strong>duiding</strong> niet uitgaat van schimmel die er is.");
       const geenSchade = (waarnemingen.lijst || []).includes(GEEN_SCHADE) || (sit && /\bgeen\b[^.]*\b(schimmel|condens|schade|vochtplek)/i.test(sit));
       if (!duid && geenSchade && !isGeenSchimmel(key) && ['condensatie', 'schimmel', 'opstijgend', 'doorslaand'].includes(key)) {
@@ -1433,6 +1439,113 @@
         analysisExtra: "De metingen en wat wij ter plaatse zagen wijzen erop dat de gemeten plekken op het moment van de inspectie niet (meer) verhoogd vochtig waren. Dat past bij een probleem dat na het herstel is verholpen. Het blijft een momentopname: de uitkomst geldt voor de gemeten plekken op de dag van de meting.",
         risks: [], solution: "", options: [], steps: "", costs: [], totalLabel: "", checks: []
       }
+      ,
+      // ---------- Type 10 (v1.6.0): inwendige condensatie in het dak ----------
+      dakcondensatie: {
+        title: "Inwendige condensatie in het dak",
+        sub: "Onafhankelijk advies & plan van aanpak voor vocht door condensatie achter de dakisolatie",
+        icon: "house",
+        framework: "",
+        defaultSituation: "Gecontroleerd bij het schuine dak: de houten balken (gordingen of sporen), de afwerking en de aansluitingen bij de muur. Wat we zagen: vochtsporen of verkleuring langs de balken, met losse verf of vlekken op de afwerking.",
+        problem: `Binnenlucht bevat altijd vocht, van ademen, koken en douchen. Bij een dak dat aan de binnenkant is geïsoleerd, blijft het dak zelf koud. Daarom hoort aan de warme kant van de isolatie een <strong>dampremmende laag</strong>: een folie of plaat die de vochtige binnenlucht tegenhoudt.<br><br>
+        Die laag werkt alleen als hij overal <strong>luchtdicht aansluit</strong>: op de naden, rond de balken, bij de muren en rond doorvoeren. Zit er een kier, dan stroomt warme lucht erachter. Stromende lucht brengt veel meer vocht mee dan vocht dat langzaam door materialen trekt. Tegen het koude dak slaat dat vocht neer. Bij vorst bevriest het, en bij dooi of als het binnen warmer wordt, loopt het langs de balken naar beneden. <em>Balken die door de isolatie heen steken, zijn de lastigste plekken om goed af te sluiten. Daar ontstaat dit probleem het vaakst. Plaatselijk dichtmaken lost het daarom zelden helemaal op.</em>`,
+        analysisExtra: `Wat we zien past bij condensatie áchter de afwerking, niet aan het oppervlak. Op de gemeten plekken blijft het oppervlak binnen boven het dauwpunt (de temperatuur waarbij waterdamp neerslaat). Het vocht ontstaat dus verder in het dak. Warme, vochtige binnenlucht komt via kieren en open aansluitingen achter de isolatie en koelt daar af tegen het koude dak. Het vocht slaat neer en loopt langs de balken naar beneden, vooral bij kou en wind. De oorzaak zit in de opbouw van het dak, en niet in de eerste plaats in een te vochtige woning.`,
+        risks: [
+          { title: "1. Aantasting van verborgen hout", desc: "Balken, dakbeschot en de opleggingen in de muur worden telkens nat. Houtrot kan zo jarenlang onzichtbaar blijven." },
+          { title: "2. Hogere stookkosten", desc: "Natte isolatie isoleert slechter, en de kieren laten warme lucht ontsnappen." },
+          { title: "3. Schade aan de binnenafwerking", desc: "Losse verf en vlekken op het stucwerk, en kans op schimmel achter de afwerking." }
+        ],
+        solution: `Zorgen dat binnenlucht niet meer achter de isolatie komt: een doorgaande, luchtdichte, dampremmende laag aan de warme kant, die rondom aansluit op balken, muren en doorvoeren. Aan de koude kant moet vocht juist naar buiten kunnen. Bij het openen van het dak wordt het verborgen hout beoordeeld.`,
+        options: [
+          {
+            name: "Optie A: Binnenzijde opnieuw opbouwen",
+            desc: "Afwerking, isolatie en folie aan de binnenkant verwijderen, het verborgen hout beoordelen en opnieuw isoleren met een doorgaande luchtdichte laag.",
+            pros: "✓ Het hele dakvlak wordt gecontroleerd en hersteld<br>✓ Pannen en onderdak blijven liggen<br>✕ Veel overlast binnen<br>✕ De aansluitingen rond de balken blijven een kritisch punt"
+          },
+          {
+            name: "Isoleren aan de buitenkant",
+            desc: "Pannen eraf, isolatie aan de buitenkant met een luchtdichte laag aan de warme kant en een dampopen onderdak, daarna de pannen terugleggen of vernieuwen.",
+            pros: "✓ Balken komen aan de warme kant te liggen; de koude plek verdwijnt<br>✓ Het onderdak wordt meteen vernieuwd<br>✕ Duurste optie<br>✕ Afhankelijk van het weer; mogelijk vergunning nodig (het dak wordt dikker)"
+          },
+          {
+            name: "Aansluitingen plaatselijk herstellen",
+            desc: "De afwerking alleen langs de balken en bij de muren openen, de folie daar luchtdicht aansluiten en opnieuw afwerken.",
+            pros: "✓ Beperkte ingreep en de goedkoopste optie<br>✕ Werkt alleen als de folie op de rest van het dak in orde is; dat is vooraf niet te zien<br>✕ Grote kans dat het probleem niet of niet helemaal verdwijnt<br>✕ Verborgen hout buiten de geopende stroken blijft onbeoordeeld"
+          }
+        ],
+        steps: `<strong>Stap 1: Verwijderen</strong><br>
+        Verwijder de binnenafwerking, de isolatie en de folie.<br><br>
+        <strong>Stap 2: Verborgen hout beoordelen</strong><br>
+        Beoordeel de bovenkant van de balken, het dakbeschot en de opleggingen in de muur. Bij aantasting eerst een constructeur inschakelen. Laat nat hout drogen voordat er wordt geïsoleerd.<br><br>
+        <strong>Stap 3: Afstemmen op de buitenkant</strong><br>
+        Ga na welke laag er aan de buitenkant onder de pannen ligt. Stem de dampremmende laag daarop af, zodat vocht niet tussen twee dichte lagen wordt opgesloten.<br><br>
+        <strong>Stap 4: Opnieuw isoleren</strong><br>
+        Isoleer opnieuw met een doorgaande, luchtdichte, dampremmende laag aan de warme kant, rondom aangesloten op balken, muren en doorvoeren. Maak vóór het afwerken foto's van de aansluitingen.`,
+        costs: [
+          { item: "Binnenzijde opnieuw isoleren, incl. dampremmende laag en afwerking (ca. 40 m²)", low: 2000, high: 3200, inTotal: true },
+          { item: "Oude afwerking en isolatie verwijderen", offerte: true, low: 0, high: 0 },
+          { item: "Houtherstel of constructeur", offerte: true, low: 0, high: 0, note: "indien nodig" }
+        ],
+        totalLabel: "Totaal Optie A (ca. 40 m² dakvlak, excl. verwijderen)",
+        checks: [
+          { title: "1. Hout beoordeeld", desc: "Vraag foto's van het blootgelegde hout en een oordeel over de staat ervan." },
+          { title: "2. Doorgaande laag", desc: "Vraag foto's van de dampremmende laag en alle aansluitingen, gemaakt vóór het afwerken." },
+          { title: "3. Controle na de winter", desc: "Controleer na een koude periode of de balken droog blijven." }
+        ]
+      },
+
+      // ---------- Type 11 (v1.6.0): inregening via pannendak of dakaansluiting ----------
+      inregening: {
+        title: "Inregening via pannendak of dakaansluiting",
+        sub: "Onafhankelijk advies & plan van aanpak voor het opsporen en herstellen van een daklek",
+        icon: "cloud-rain",
+        framework: "",
+        defaultSituation: "Gezien onder het dak: plafond, schuine dakvlakken en balken, vooral onder de aansluitingen bij schoorsteen, dakkapel, dakraam, nok en goot. Wat we zagen: vochtplekken of kringen. Volgens de bewoner ontstaan ze na regen of worden ze dan groter.",
+        problem: `Een pannendak houdt regen tegen doordat het water over de pannen naar de goot loopt. Daaronder ligt vaak een <strong>onderdak</strong>: een tweede laag die water afvoert dat toch tussen de pannen doorkomt. Bij oudere daken ontbreekt die laag soms, of is hij versleten.<br><br>
+        De zwakke plekken zitten vooral bij de <strong>aansluitingen</strong>: waar het dak tegen een schoorsteen, dakkapel, dakraam of muur komt, en bij de nok. Daar zorgen lood en kit voor de afdichting. Lood kan scheuren of loskomen, kit veroudert, en pannen kunnen verschuiven of breken. Ook een volle of lekkende goot laat water terugstromen onder de pannen. <em>Water zoekt de laagste weg en loopt vaak langs balken of folie, zodat de plek binnen een eind van het lek af kan liggen.</em>`,
+        analysisExtra: `Wat we zien past bij regenwater dat via het dak binnenkomt: plekken die na regen ontstaan of groter worden, vooral bij harde wind, en die opdrogen als het een tijd droog is. Ze zitten bij of onder een plek waar water langs kan: lood, kit, pannen of de goot. Onder het dak kan water een eind langs balken en folie lopen. De plek binnen ligt daardoor niet altijd recht onder het lek. Waar het lek precies zit, stelt de dakdekker vast.`,
+        risks: [
+          { title: "1. Aantasting van verborgen hout", desc: "Balken, dakbeschot en panlatten worden bij elke bui nat. Houtrot kan lang onzichtbaar blijven." },
+          { title: "2. Natte isolatie", desc: "Natte isolatie isoleert slechter en droogt langzaam." },
+          { title: "3. Schade aan de binnenafwerking", desc: "Kringen, losse verf en stucwerk, en kans op schimmel." }
+        ],
+        solution: `Het lek laten opsporen door een dakdekker en herstellen. Afhankelijk van de staat van het dak gaat het om een plaatselijke reparatie, het vernieuwen van de aansluitingen, of het vernieuwen van het dak. Nat hout en natte isolatie worden beoordeeld voordat binnen wordt afgewerkt.`,
+        options: [
+          {
+            name: "Optie A: Lek plaatselijk herstellen",
+            desc: "Een dakdekker zoekt het lek en herstelt het: pannen, nokvorsten, kit of een losse loodslab. Is het lek niet te vinden, dan eerst lekdetectie.",
+            pros: "✓ Snel en relatief goedkoop<br>✓ Geschikt als de rest van het dak in goede staat is<br>✕ Bij een verouderd dak is de kans op een volgend lek groot"
+          },
+          {
+            name: "Dakaansluitingen vernieuwen",
+            desc: "De loodslabben en afdichtingen rond schoorsteen, dakkapel, dakraam of muur vernieuwen, en de goot herstellen als dat nodig is.",
+            pros: "✓ Pakt de meest voorkomende zwakke plekken duurzaam aan<br>✓ Pannen en onderdak blijven liggen<br>✕ Helpt niet als de pannen of het onderdak zelf versleten zijn"
+          },
+          {
+            name: "Dak vernieuwen",
+            desc: "Pannen, panlatten en onderdak vernieuwen, met nieuwe aansluitingen. Een goed moment om isolatie aan de buitenkant mee te nemen.",
+            pros: "✓ Duurzame oplossing voor een verouderd dak<br>✓ Isolatie kan meteen worden meegenomen<br>✕ Duurste optie<br>✕ Bij isolatie aan de binnenkant afstemmen, zodat er geen vocht wordt ingesloten"
+          }
+        ],
+        steps: `<strong>Stap 1: Lek opsporen</strong><br>
+        Laat een dakdekker het lek opsporen, bij voorkeur zo snel mogelijk na een regenbui. Is het lek niet te vinden, laat dan lekdetectie doen. Leg de lekplaats vast met foto's.<br><br>
+        <strong>Stap 2: Herstellen</strong><br>
+        Herstel het lek: vervang kapotte of verschoven pannen, zet nokvorsten vast, en herstel kit of een losse loodslab.<br><br>
+        <strong>Stap 3: Binnen pas afwerken na droging</strong><br>
+        Laat nat hout en natte isolatie beoordelen. Vervang natte isolatie, en werk binnen pas af als alles droog is.`,
+        costs: [
+          { item: "Plaatselijk herstel: pannen, nokvorsten, kit of loodslab (één plek)", low: 150, high: 500, inTotal: true },
+          { item: "Lekdetectie, als het lek niet te vinden is", low: 150, high: 500, note: "indien nodig" },
+          { item: "Natte isolatie vervangen", offerte: true, low: 0, high: 0, note: "indien nodig" },
+          { item: "Houtherstel of constructeur", offerte: true, low: 0, high: 0, note: "indien nodig" }
+        ],
+        totalLabel: "Totaal Optie A (één lekplek)",
+        checks: [
+          { title: "1. Lekplaats vastgelegd", desc: "Vraag foto's van de gevonden lekplaats en van het herstel." },
+          { title: "2. Controle na regen", desc: "Controleer na een flinke bui met wind of de plek droog blijft." },
+          { title: "3. Droog voor afwerken", desc: "Werk binnen pas af als hout en isolatie droog zijn." }
+        ]
+      }
     };
 
 
@@ -1461,7 +1574,9 @@
       lateraal: ["ca. 30 m² kelderwand", "ca. 30 m² kelderwand en -vloer", "één keldergevel van gemiddelde lengte"],
       lekkage: ["één lekpunt", "één douche of bad", "één ruimte"],
       schimmel: ["één kamer", "één kamer", "één kamer"],
-      schoorsteen: ["één schoorsteenboezem over twee verdiepingen", "één schoorsteenboezem over twee verdiepingen, ca. 8-10 m² stucwerk", "één schoorsteenboezem over twee verdiepingen, ca. 8-10 m² wand"]
+      schoorsteen: ["één schoorsteenboezem over twee verdiepingen", "één schoorsteenboezem over twee verdiepingen, ca. 8-10 m² stucwerk", "één schoorsteenboezem over twee verdiepingen, ca. 8-10 m² wand"],
+      dakcondensatie: ["ca. 40 m² dakvlak, excl. verwijderen", "ca. 40 m² dakvlak", ""],
+      inregening: ["één lekplek", "ca. 3 m aansluiting", "ca. 40 m² dakvlak, excl. isolatie"]
     };
     // bij "Lek van buitenaf" (v1.5.3) eigen uitgangspunten voor optie A en B
     function prijsBasis(key, i) { if (isWtwCentraal(key) && i === 1) return isGeenSchimmel(key) ? "één centrale unit voor de woning" : "één centrale unit voor de woning, plus reiniging van één kamer"; if (isLekBuiten(key) && i < 2) return i === 1 ? "één lekplek, excl. herstel" : "één lekplek"; return ((PRIJS_BASIS[key] || [])[i]) || ""; }
@@ -1564,6 +1679,16 @@
         [
           "De schoorsteenboezem wordt [bij een verbouwing toch aangepast / mag minder zichtbaar zijn]. Een geventileerde voorzetwand is dan een praktische oplossing, mits het kanaal zelf ook wordt geventileerd."
         ]
+      ],
+      dakcondensatie: [
+        ["De folie sluit op [meerdere plekken] niet aan. Opnieuw opbouwen aan de binnenkant herstelt het hele dakvlak, en de pannen kunnen blijven liggen."],
+        ["U bent van plan het dak te vernieuwen. Dat is het moment om aan de buitenkant te isoleren: de balken komen dan aan de warme kant te liggen, en de koude plek verdwijnt."],
+        ["U kiest voor een beperkte ingreep. Dat kan alleen werken als de folie buiten de balken en muren in orde is. Komt het vocht na de winter terug, dan is optie A of B nodig."]
+      ],
+      inregening: [
+        ["Het dak is verder in [redelijke] staat, en het lek zit op één plek. Gericht opsporen en herstellen is hier een passende eerste stap."],
+        ["Het vocht zit bij [de schoorsteen / de dakkapel / het dakraam]. Daar zit de afdichting met lood en kit. Die aansluitingen vernieuwen pakt de zwakke plek duurzaam aan."],
+        ["Het dak is verouderd, en er is [geen / een versleten] onderdak. Vernieuwen voorkomt dat er steeds nieuwe lekken ontstaan, en isolatie kan meteen worden meegenomen."]
       ]
     };
 
@@ -2157,6 +2282,96 @@
           ]
         }
       }
+      ,
+      // ---------- Type 10 (v1.6.0) ----------
+      dakcondensatie: {
+        1: {
+          solution: `Het dak aan de buitenkant isoleren, zodat de balken aan de warme kant komen te liggen: een luchtdichte laag aan de warme kant, isolatie, en aan de koude kant een onderdak dat vocht naar buiten doorlaat. Bij het openen van het dak wordt het verborgen hout beoordeeld.`,
+          steps: `<strong>Stap 1: Openen en beoordelen</strong><br>
+          Verwijder pannen en panlatten. Beoordeel het verborgen hout van buitenaf: balken, dakbeschot en opleggingen. Bij aantasting eerst een constructeur inschakelen.<br><br>
+          <strong>Stap 2: Bestaande binnenisolatie</strong><br>
+          Verwijder de oude binnenisolatie en folie, of beoordeel ze zo dat er geen vocht tussen twee dichte lagen wordt opgesloten.<br><br>
+          <strong>Stap 3: Nieuwe opbouw</strong><br>
+          Breng een luchtdichte laag aan de warme kant aan, dan de isolatie, en aan de koude kant een onderdak dat vocht naar buiten doorlaat. Let vooral op de aansluitingen bij de muren, de nok, dakramen en doorvoeren.<br><br>
+          <strong>Stap 4: Afwerken</strong><br>
+          Leg de pannen terug of leg nieuwe pannen, en controleer de aansluitingen van lood en goot. Herstel binnen de open naden langs de balken nadat alles droog is.`,
+          costs: [
+            { item: "Isolatie aan de buitenkant, incl. onderdak en terugleggen pannen (ca. 40 m²)", low: 4000, high: 6000, inTotal: true },
+            { item: "Nieuwe pannen (ca. 40 m²)", low: 800, high: 2000, note: "indien nodig" },
+            { item: "Houtherstel of constructeur", offerte: true, low: 0, high: 0, note: "indien nodig" }
+          ],
+          totalLabel: "Totaal Optie B (ca. 40 m² dakvlak)",
+          checks: [
+            { title: "1. Hout beoordeeld", desc: "Vraag foto's van het blootgelegde hout en een oordeel over de staat ervan." },
+            { title: "2. Geen ingesloten vocht", desc: "Controleer dat de oude binnenlaag is verwijderd of beoordeeld, en dat er geen tweede dichte laag aan de koude kant ligt." },
+            { title: "3. Onderdak en aansluitingen", desc: "Vraag foto's van het onderdak en de luchtdichte aansluitingen tijdens het werk." }
+          ]
+        },
+        2: {
+          solution: `De dampremmende laag alleen langs de balken en bij de muren luchtdicht laten aansluiten. Dat werkt alleen als de folie op de rest van het dak in orde is; komt het vocht terug, dan is optie A of B nodig.`,
+          steps: `<strong>Stap 1: Openen en beoordelen</strong><br>
+          Open de afwerking langs de balken en bij de muuraansluitingen. Beoordeel het hout en de isolatie. Is het hout aangetast, schakel dan eerst een constructeur in. Vervang natte isolatie. Blijkt de folie ook buiten de geopende stroken los te zitten, stop dan en kies optie A of B.<br><br>
+          <strong>Stap 2: Luchtdicht aansluiten</strong><br>
+          Sluit de dampremmende laag rondom luchtdicht aan op de balken, de muren, de naden en de doorvoeren, met materialen die voor luchtdichting bedoeld zijn.<br><br>
+          <strong>Stap 3: Afwerken</strong><br>
+          Werk opnieuw af zonder de folie te doorboren, of dicht doorboringen af. Maak vóór het afwerken foto's van de aansluitingen.`,
+          costs: [
+            { item: "Aansluitingen plaatselijk herstellen", offerte: true, low: 0, high: 0 },
+            { item: "Houtherstel of constructeur", offerte: true, low: 0, high: 0, note: "indien nodig" }
+          ],
+          totalLabel: "Totaal Optie C (plaatselijk herstel)",
+          checks: [
+            { title: "1. Hout beoordeeld", desc: "Vraag foto's van het blootgelegde hout en een oordeel over de staat ervan." },
+            { title: "2. Aansluitingen dicht", desc: "Vraag foto's van de aansluitingen bij balken en muur, gemaakt vóór het afwerken." },
+            { title: "3. Controle na de winter", desc: "Controleer na een koude periode of de balken droog blijven. Komt het vocht terug, kies dan optie A of B." }
+          ]
+        }
+      },
+
+      // ---------- Type 11 (v1.6.0) ----------
+      inregening: {
+        1: {
+          solution: `De aansluitingen van het dak duurzaam laten vernieuwen: lood en afdichtingen rond schoorsteen, dakkapel, dakraam of muur, en de goot als die bijdraagt aan het lek. Nat hout en natte isolatie worden beoordeeld voordat binnen wordt afgewerkt.`,
+          steps: `<strong>Stap 1: Aansluitingen beoordelen</strong><br>
+          Beoordeel alle aansluitingen: schoorsteen, dakkapel, dakraam, muur, nok en goot. Leg de staat vast met foto's.<br><br>
+          <strong>Stap 2: Vernieuwen</strong><br>
+          Vernieuw het lood en de afdichtingen bij de aansluitingen die versleten of beschadigd zijn. Herstel of reinig de goot als die bijdraagt aan het lek.<br><br>
+          <strong>Stap 3: Binnen pas afwerken na droging</strong><br>
+          Laat nat hout en natte isolatie beoordelen. Vervang natte isolatie, en werk binnen pas af als alles droog is.`,
+          costs: [
+            { item: "Lood of afdichting vernieuwen (ca. 3 m aansluiting)", low: 450, high: 750, inTotal: true },
+            { item: "Goot herstellen", offerte: true, low: 0, high: 0, note: "indien nodig" },
+            { item: "Natte isolatie vervangen", offerte: true, low: 0, high: 0, note: "indien nodig" },
+            { item: "Houtherstel of constructeur", offerte: true, low: 0, high: 0, note: "indien nodig" }
+          ],
+          totalLabel: "Totaal Optie B (ca. 3 m aansluiting)",
+          checks: [
+            { title: "1. Alle aansluitingen beoordeeld", desc: "Vraag foto's van alle aansluitingen, vóór en na het werk." },
+            { title: "2. Controle na regen", desc: "Controleer na een flinke bui met wind of de plek droog blijft." },
+            { title: "3. Droog voor afwerken", desc: "Werk binnen pas af als hout en isolatie droog zijn." }
+          ]
+        },
+        2: {
+          solution: `Het dak vernieuwen: pannen, panlatten en onderdak, met nieuwe aansluitingen. Wordt er geïsoleerd, dan afstemmen op de bestaande opbouw, zodat er geen vocht wordt ingesloten.`,
+          steps: `<strong>Stap 1: Openen en beoordelen</strong><br>
+          Verwijder pannen en panlatten. Beoordeel het verborgen hout: balken, dakbeschot en opleggingen. Bij aantasting eerst een constructeur inschakelen.<br><br>
+          <strong>Stap 2: Nieuwe opbouw</strong><br>
+          Breng een onderdak aan dat water tegenhoudt en vocht naar buiten doorlaat, met nieuwe panlatten en pannen. Vernieuw de aansluitingen bij schoorsteen, dakkapel, dakraam, muur en nok.<br><br>
+          <strong>Stap 3: Isolatie afstemmen</strong><br>
+          Wordt er geïsoleerd, of zit er al isolatie aan de binnenkant? Zorg dan voor een luchtdichte laag aan de warme kant, en voorkom dat vocht tussen twee dichte lagen wordt opgesloten.`,
+          costs: [
+            { item: "Nieuw pannendak incl. onderdak, panlatten en verwijderen van het oude (ca. 40 m²)", low: 3200, high: 6800, inTotal: true },
+            { item: "Natte isolatie vervangen", offerte: true, low: 0, high: 0, note: "indien nodig" },
+            { item: "Houtherstel of constructeur", offerte: true, low: 0, high: 0, note: "indien nodig" }
+          ],
+          totalLabel: "Totaal Optie C (ca. 40 m² dakvlak, excl. isolatie)",
+          checks: [
+            { title: "1. Hout beoordeeld", desc: "Vraag foto's van het blootgelegde hout en een oordeel over de staat ervan." },
+            { title: "2. Onderdak en aansluitingen", desc: "Vraag foto's van het onderdak en de aansluitingen tijdens het werk." },
+            { title: "3. Geen ingesloten vocht", desc: "Controleer bij isolatie dat er geen tweede dichte laag aan de koude kant ligt." }
+          ]
+        }
+      }
     };
 
     // Welke optie is uitgewerkt in hoofdstuk 3, 5, 6 en 7? (bij 'geen voorkeur': optie A als referentie)
@@ -2540,7 +2755,7 @@
       const keuzes = Object.keys(DOSSIERS).filter(k => k !== 'controle');
       [0, 1].forEach(i => {
         const sel = document.getElementById('bijk_key_' + i); if (!sel) return;
-        sel.innerHTML = `<option value="">— geen —</option>` + keuzes.map((k, n) => `<option value="${k}"${k === currentTemplateKey ? ' disabled' : ''}>${n + 1}. ${escHtml(DOSSIERS[k].title)}</option>`).join('');
+        sel.innerHTML = `<option value="">— geen —</option>` + keuzes.map(k => `<option value="${k}"${k === currentTemplateKey ? ' disabled' : ''}>${Object.keys(DOSSIERS).indexOf(k) + 1}. ${escHtml(DOSSIERS[k].title)}</option>`).join('');
         sel.value = bijkomend[i].key || "";
       });
       const adv = document.getElementById('bijk_adv'); if (!adv) return;
@@ -2839,12 +3054,16 @@
       lekkage: "Een lekkage van een leiding, afvoer of kitvoeg; geen vocht van buiten of uit de grond.",
       schimmel: "Schimmel op een plek die kouder is dan de rest van de kamer (koudebrug).",
       schoorsteen: "Vocht en roetzouten uit een dichtgezet rookkanaal dat niet wordt geventileerd, waardoor bruine of gelige vlekken door het stucwerk komen.",
-      controle: "Op de gemeten plekken zijn op de dag van de meting geen verhoogde vochtwaarden aangetroffen."
+      controle: "Op de gemeten plekken zijn op de dag van de meting geen verhoogde vochtwaarden aangetroffen.",
+      dakcondensatie: "Vochtige binnenlucht komt via kieren in de dampremmende laag achter de isolatie en condenseert daar bij kou tegen het koude dak.",
+      inregening: "Regenwater komt via een beschadigd of verouderd deel van het pannendak of een dakaansluiting naar binnen."
     };
 
     // Oorzaakzin op de pagina "Bijkomende oorzaken": zonder uitsluitingen die de hoofdoorzaak tegenspreken
     const OORZAAK_BIJKOMEND = {
-      lekkage: "Vocht door een lekkage van een leiding, afvoer of kitvoeg, of restvocht nadat die is hersteld."
+      lekkage: "Vocht door een lekkage van een leiding, afvoer of kitvoeg, of restvocht nadat die is hersteld.",
+      dakcondensatie: "Vocht achter de dakisolatie doordat binnenlucht via kieren in de dampremmende laag het koude dak bereikt.",
+      inregening: "Vocht door regenwater dat via het pannendak of een dakaansluiting binnenkomt."
     };
 
     const TIPS_STANDAARD = {
@@ -2892,6 +3111,16 @@
         "Ventileer goed, zeker in de eerste maanden na het herstel, zodat eventueel restvocht kan drogen.",
         "Maak foto's van de herstelde plekken met datum, zodat u later kunt vergelijken.",
         "Bewaar de facturen en rapporten van het herstel bij uw woningpapieren."
+      ],
+      dakcondensatie: [
+        "Ventileer extra tijdens koken en douchen en 's avonds. Minder vocht in de lucht beperkt de klachten tot het herstel.",
+        "Houd bij wanneer u vocht ziet, met de datum en het weer. Dat helpt de uitvoerder.",
+        "Vraag de uitvoerder om foto's van het hout en de aansluitingen voordat het dak wordt dichtgemaakt."
+      ],
+      inregening: [
+        "Maak bij regen een foto van de natte plek en noteer de datum en de windrichting. Dat helpt de dakdekker het lek te vinden.",
+        "Houd de goten schoon, zeker na de herfst.",
+        "Laat het dak na een storm controleren op verschoven of kapotte pannen."
       ]
     };
 
@@ -2935,7 +3164,7 @@
         ? `Nog geen maatregel; eerst controlemeting${opnieuwTermijn() ? ` (over ${escHtml(opnieuwTermijn())})` : ''}.`
         : `Optie ${OPTION_LETTERS[a.rec]}: ${escHtml(optionName(data.options[a.rec]))}`;
       const basis = (a.prijs || "").trim() || recZonderOptie(a.rec) ? "" : prijsBasis(currentTemplateKey, a.rec);
-      const kostenTxt = a.rec === "none" ? "Zie de kostenraming per optie (hoofdstuk 9)." : a.rec === EERST ? "Nu nog geen. De bandbreedte per optie staat ter oriëntatie in hoofdstuk 9." : `${escHtml(getRecPriceText())} incl. btw${basis ? `, uitgaande van ${escHtml(basis)}` : ""} (richtprijs; offertes kunnen afwijken)`;
+      const kostenTxt = a.rec === "none" ? "Zie de kostenraming per optie (hoofdstuk 9)." : a.rec === EERST ? "Nu nog geen. De bandbreedte per optie staat ter oriëntatie in hoofdstuk 9." : !(a.prijs || "").trim() && !optionRange(currentTemplateKey, a.rec) ? "Volgens offerte; voor deze optie is geen richtprijs opgenomen." : `${escHtml(getRecPriceText())} incl. btw${basis ? `, uitgaande van ${escHtml(basis)}` : ""} (richtprijs; offertes kunnen afwijken)`;
       const u = URGENTIE[urgentie.niveau];
       const urgTxt = u
         ? `<span class="inline-block px-1.5 py-px rounded border ${u.cls} font-black text-[8.5px] uppercase tracking-wide mr-1">${u.label}</span>${escHtml((urgentie.tekst || "").trim() || u.tekst)}`
@@ -3727,8 +3956,8 @@
                     `).join('')}
                     <tr class="bg-emerald-50 font-bold text-emerald-950 border-t-2 border-emerald-200">
                       <td class="p-1.5 text-[9.5px]">${optie.totalLabel} <span class="font-semibold text-emerald-800">· incl. btw</span></td>
-                      <td class="p-1.5 text-center font-black text-emerald-800">${fmtEuro(costTotals.low)}</td>
-                      <td class="p-1.5 text-center font-black text-emerald-800">${fmtEuro(costTotals.high)}</td>
+                      ${(costTotals.low || costTotals.high) ? `<td class="p-1.5 text-center font-black text-emerald-800">${fmtEuro(costTotals.low)}</td>
+                      <td class="p-1.5 text-center font-black text-emerald-800">${fmtEuro(costTotals.high)}</td>` : `<td colspan="2" class="p-1.5 text-center font-black italic text-emerald-800">volgens offerte</td>`}
                     </tr>
                   </tbody>
                 </table>
