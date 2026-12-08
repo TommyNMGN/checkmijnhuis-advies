@@ -769,8 +769,9 @@
     function eigenPrijsAfwijking(key = currentTemplateKey) {
       if (key === 'controle') return "";
       const a = getAdvies(key);
-      const eigen = (a.prijs || "").trim();
+      const eigen = eigenPrijs(key);
       if (!eigen || recZonderOptie(a.rec)) return "";
+      if (!bedragenUit(eigen).length) return "";
       const tot = getCostTotals({ costs: getOptieInhoud(key, a.rec).costs });
       if (!tot.low && !tot.high) return "";
       const b = bedragenUit(eigen);
@@ -828,6 +829,9 @@
       // Eigen prijs op pagina 1 wijkt af van het totaal van de detailraming in hoofdstuk 9
       const eigenPrijsMelding = eigenPrijsAfwijking(key);
       if (eigenPrijsMelding) w.push("INFO|" + eigenPrijsMelding);
+      // v1.6.1: eigen prijs zonder bedrag, of vinkje Maatwerk aan
+      if (key !== 'controle' && eigenPrijs(key) && !recZonderOptie(getAdvies(key).rec) && !bedragenUit(eigenPrijs(key)).length) w.push("INFO|Je eigen prijs bevat geen bedrag. Vul een bedrag met uitgangspunt in, of zet het vinkje 'Maatwerk: prijs volgens offerte' aan.");
+      if (isMaatwerk(key)) w.push("INFO|Maatwerk staat aan. Leg in de motivatie in één zin uit waarom de standaardprijs hier niet past.");
       if (isRaamKozijn(key) && getAdvies(key).rec === 2) w.push("Wandverwarming past meestal niet bij een raam of kozijn. Kies optie A of B, of licht de keuze toe in de motivatie.");
       if (isRaamKozijn(key) && !(waarnemingen.lijst || []).includes('Schimmelvorming')) w.push("INFO|Leg de schimmel bij het raam vast met een foto of waarneming.");
       if (isLekBuiten(key)) w.push("INFO|Leg de lekplek aan de buitenkant vast met een foto, zodat zichtbaar is waar het water binnenkomt.");
@@ -913,7 +917,7 @@
         if (typeof s.bijkVolgorde === 'string') bijkVolgorde = s.bijkVolgorde;
         if (s.controle && typeof s.controle === 'object') controle = Object.assign({ soort: "", herstel: "", opnieuw: false, termijn: "", reden: "" }, s.controle);
         if (typeof s.fotoData === 'string' && s.fotoData.startsWith('data:image/')) fotoData = s.fotoData;
-        if (s.obj && typeof s.obj === 'object') obj = Object.assign({ type: "", bouwjaar: "", aanwezig: "", aanleiding: "", geenSchimmel: false, raamKozijn: false, verhuurder: false, lekBuiten: false, wtwCentraal: false }, s.obj);
+        if (s.obj && typeof s.obj === 'object') obj = Object.assign({ type: "", bouwjaar: "", aanwezig: "", aanleiding: "", geenSchimmel: false, raamKozijn: false, verhuurder: false, lekBuiten: false, wtwCentraal: false, maatwerk: false }, s.obj);
         if (s.waarnemingen && typeof s.waarnemingen === 'object') waarnemingen = { lijst: Array.isArray(s.waarnemingen.lijst) ? s.waarnemingen.lijst : [], overig: s.waarnemingen.overig || "" };
         if (Array.isArray(s.detailFotos)) detailFotos = s.detailFotos.filter(f => f && typeof f.data === 'string' && f.data.startsWith('data:image/')).slice(0, MAX_DETAILFOTOS);
         migreerMeetpunten();
@@ -1707,6 +1711,10 @@
     function isEerst(key = currentTemplateKey) { return !isControle() && getAdvies(key).rec === EERST; }
     // rec zonder vaste optie (geen voorkeur of eerst controlemeting)
     function recZonderOptie(rec) { return rec === "none" || rec === EERST; }
+    // Vinkje "Maatwerk: prijs volgens offerte" (v1.6.1, obj.maatwerk): alleen bij de hoofdoorzaak met optie A, B of C.
+    // Dan geen bedrag op pagina 1 en wordt een eventuele eigen prijs bewaard maar niet gebruikt.
+    function isMaatwerk(key = currentTemplateKey) { return key === currentTemplateKey && key !== 'controle' && !!obj.maatwerk && !recZonderOptie(getAdvies(key).rec); }
+    function eigenPrijs(key = currentTemplateKey) { return isMaatwerk(key) ? "" : (getAdvies(key).prijs || "").trim(); }
     function motivatieSjablonen(key, rec) {
       if (rec === "none") return MOTIVATIE_GEEN_VOORKEUR;
       if (rec === EERST) return MOTIVATIE_EERST;
@@ -1737,7 +1745,7 @@
     function getRecPriceText(key = currentTemplateKey) {
       const a = getAdvies(key);
       if (recZonderOptie(a.rec)) return "";
-      if ((a.prijs || "").trim()) return a.prijs.trim();
+      if (eigenPrijs(key)) return eigenPrijs(key);
       const p = optionRange(key, a.rec);
       return p ? `${fmtEuro(p[0])} tot ${fmtEuro(p[1])}` : "volgens offerte";
     }
@@ -1765,7 +1773,15 @@
       const mot = document.getElementById('adv_motivatie');
       if (mot) mot.value = a.motivatie || "";
       const pr = document.getElementById('adv_prijs');
-      if (pr) {
+      const mw = document.getElementById('adv_maatwerk');
+      if (mw) mw.checked = !!obj.maatwerk;
+      const mwWrap = document.getElementById('mw_wrap');
+      if (mwWrap) mwWrap.classList.toggle('hidden', isControle() || recZonderOptie(a.rec));
+      if (pr && isMaatwerk()) {
+        pr.value = "";
+        pr.placeholder = "Niet nodig: Maatwerk staat aan";
+        pr.disabled = true;
+      } else if (pr) {
         pr.value = a.prijs || "";
         const p = recZonderOptie(a.rec) ? null : optionRange(currentTemplateKey, a.rec);
         pr.placeholder = a.rec === "none" ? "n.v.t. bij geen voorkeur" : a.rec === EERST ? "n.v.t. bij nog geen maatregel" : (p ? `standaard: ${fmtEuro(p[0])} tot ${fmtEuro(p[1])} bij ${prijsBasis(currentTemplateKey, a.rec)}` : "bijv. € 2.000,- tot € 3.000,- (anders: volgens offerte)");
@@ -1865,7 +1881,7 @@
     // Toelichting bij de kostenraming als de aanbevolen optie niet optie A is
     function optionPriceText(key, i) {
       const a = getAdvies(key);
-      if (a.rec === i && (a.prijs || "").trim()) return escHtml(a.prijs.trim());
+      if (a.rec === i && eigenPrijs(key)) return escHtml(eigenPrijs(key));
       const p = optionRange(key, i);
       return p ? `${fmtEuro(p[0])} tot ${fmtEuro(p[1])}` : "volgens offerte";
     }
@@ -1877,15 +1893,17 @@
         const isRec = a.rec === i;
         return `<tr class="${isRec ? 'bg-indigo-50 font-bold text-indigo-950' : 'text-slate-700'}">
           <td class="p-1.5 w-16 font-black">Optie ${OPTION_LETTERS[i]}</td>
-          <td class="p-1.5">${escHtml(optionName(o))}${prijsBasis(currentTemplateKey, i) && !(isRec && (a.prijs || "").trim()) ? ` <span class="font-normal text-slate-500">· ${escHtml(prijsBasis(currentTemplateKey, i))}</span>` : ''}${isRec ? ' <span class="ml-1 text-[8px] font-black uppercase px-1.5 py-px rounded bg-indigo-600 text-white">Aanbevolen</span>' : ''}</td>
-          <td class="p-1.5 text-right font-semibold ${isRec && (a.prijs || "").trim() ? '' : 'whitespace-nowrap'}"><span style="display:inline-block;max-width:250px">${optionPriceText(currentTemplateKey, i)}</span></td>
+          <td class="p-1.5">${escHtml(optionName(o))}${prijsBasis(currentTemplateKey, i) && !(isRec && eigenPrijs()) ? ` <span class="font-normal text-slate-500">· ${escHtml(prijsBasis(currentTemplateKey, i))}</span>` : ''}${isRec ? ' <span class="ml-1 text-[8px] font-black uppercase px-1.5 py-px rounded bg-indigo-600 text-white">Aanbevolen</span>' : ''}</td>
+          <td class="p-1.5 text-right font-semibold ${isRec && eigenPrijs() ? '' : 'whitespace-nowrap'}"><span style="display:inline-block;max-width:250px">${optionPriceText(currentTemplateKey, i)}</span></td>
         </tr>`;
       }).join('');
       const detailNote = a.rec === EERST
         ? 'Ter oriëntatie. Een detailraming volgt pas als na de controlemeting een keuze is gemaakt.'
         : a.rec === "none"
         ? 'De detailraming hieronder is uitgewerkt voor optie A en dient als referentie bij het vergelijken van offertes. De raming gaat uit van de aanpak zoals beschreven; vervallen er onderdelen, dan valt het bedrag lager uit.'
-        : (a.prijs || "").trim()
+        : isMaatwerk()
+          ? `Deze situatie vraagt maatwerk. ${prijsBasis(currentTemplateKey, a.rec) ? `Hieronder de detailraming bij het standaarduitgangspunt (${escHtml(prijsBasis(currentTemplateKey, a.rec))})` : `Hieronder de detailraming van de aanbevolen optie ${OPTION_LETTERS[a.rec]}`}; vraag offertes op basis van uw eigen situatie.`
+        : eigenPrijs()
           ? `De prijs van optie ${OPTION_LETTERS[a.rec]} is hierboven afgestemd op uw woning. De detailraming hieronder laat zien hoe de kosten zijn opgebouwd bij het standaarduitgangspunt${prijsBasis(currentTemplateKey, a.rec) ? ` (${escHtml(prijsBasis(currentTemplateKey, a.rec))})` : ''}; de bedragen wijken daarom af van uw prijs.`
           : `Hieronder de detailraming van de aanbevolen optie ${OPTION_LETTERS[a.rec]}. De raming gaat uit van de aanpak en de hoeveelheid zoals vermeld; is de werkelijke hoeveelheid groter of kleiner, dan verandert het bedrag naar verhouding.`;
       return `
@@ -2498,6 +2516,11 @@
         totalLabel: isGeenSchimmel(key) ? "Totaal Optie B (centrale unit voor de woning)" : "Totaal Optie B (centrale unit + reiniging één kamer)",
         checks: o.checks.map(c => /^2\. Geluid in slaapkamer/.test(c.title) ? WC_CHECK2 : c)
       });
+    }
+    function setMaatwerk(val) {
+      obj.maatwerk = !!val;
+      refreshAdviesPanel();
+      rerenderKeepScroll();
     }
     function setWtwCentraal(val) {
       obj.wtwCentraal = !!val;
@@ -3113,7 +3136,7 @@
         "Bewaar de facturen en rapporten van het herstel bij uw woningpapieren."
       ],
       dakcondensatie: [
-        "Ventileer extra tijdens koken en douchen en 's avonds. Minder vocht in de lucht beperkt de klachten tot het herstel.",
+        "Ziet u hout dat zacht, donker of brokkelig is, of buigt een balk door, laat dan zo snel mogelijk een constructeur kijken.",
         "Houd bij wanneer u vocht ziet, met de datum en het weer. Dat helpt de uitvoerder.",
         "Vraag de uitvoerder om foto's van het hout en de aansluitingen voordat het dak wordt dichtgemaakt."
       ],
@@ -3163,8 +3186,8 @@
         : a.rec === EERST
         ? `Nog geen maatregel; eerst controlemeting${opnieuwTermijn() ? ` (over ${escHtml(opnieuwTermijn())})` : ''}.`
         : `Optie ${OPTION_LETTERS[a.rec]}: ${escHtml(optionName(data.options[a.rec]))}`;
-      const basis = (a.prijs || "").trim() || recZonderOptie(a.rec) ? "" : prijsBasis(currentTemplateKey, a.rec);
-      const kostenTxt = a.rec === "none" ? "Zie de kostenraming per optie (hoofdstuk 9)." : a.rec === EERST ? "Nu nog geen. De bandbreedte per optie staat ter oriëntatie in hoofdstuk 9." : !(a.prijs || "").trim() && !optionRange(currentTemplateKey, a.rec) ? "Volgens offerte; voor deze optie is geen richtprijs opgenomen." : `${escHtml(getRecPriceText())} incl. btw${basis ? `, uitgaande van ${escHtml(basis)}` : ""} (richtprijs; offertes kunnen afwijken)`;
+      const basis = eigenPrijs() || recZonderOptie(a.rec) ? "" : prijsBasis(currentTemplateKey, a.rec);
+      const kostenTxt = a.rec === "none" ? "Zie de kostenraming per optie (hoofdstuk 9)." : a.rec === EERST ? "Nu nog geen. De bandbreedte per optie staat ter oriëntatie in hoofdstuk 9." : isMaatwerk() ? (optionRange(currentTemplateKey, a.rec) ? "Maatwerk, volgens offerte. De richtprijs staat ter oriëntatie in hoofdstuk 9." : "Maatwerk, volgens offerte; voor deze optie is geen richtprijs opgenomen.") : !eigenPrijs() && !optionRange(currentTemplateKey, a.rec) ? "Volgens offerte; voor deze optie is geen richtprijs opgenomen." : `${escHtml(getRecPriceText())} incl. btw${basis ? `, uitgaande van ${escHtml(basis)}` : ""} (richtprijs; offertes kunnen afwijken)`;
       const u = URGENTIE[urgentie.niveau];
       const urgTxt = u
         ? `<span class="inline-block px-1.5 py-px rounded border ${u.cls} font-black text-[8.5px] uppercase tracking-wide mr-1">${u.label}</span>${escHtml((urgentie.tekst || "").trim() || u.tekst)}`
@@ -3273,7 +3296,7 @@
     // ============================================================
     // OBJECT, WAARNEMINGEN, MEETPUNTEN & DETAILFOTO'S
     // ============================================================
-    let obj = { type: "", bouwjaar: "", aanwezig: "", aanleiding: "", geenSchimmel: false, raamKozijn: false, verhuurder: false, lekBuiten: false, wtwCentraal: false };
+    let obj = { type: "", bouwjaar: "", aanwezig: "", aanleiding: "", geenSchimmel: false, raamKozijn: false, verhuurder: false, lekBuiten: false, wtwCentraal: false, maatwerk: false };
     let waarnemingen = { lijst: [], overig: "" };
     let detailFotos = [];               // [{ data, bijschrift }], max. 4
     const MAX_DETAILFOTOS = 4, MAX_MEETPUNTEN = 4;

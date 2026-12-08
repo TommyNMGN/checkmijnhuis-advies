@@ -124,6 +124,7 @@
         <div id="wtw_wrap" class="hidden"><label class="kb-lbl">Uitvoering</label><div id="wtw_seg" class="seg seg2"></div></div>
         <div><label class="kb-lbl">Sjabloon voor motivatie (daarna aanpassen; tekst tussen [haken] invullen)</label><select id="adv_sjabloon" class="kb-inp" onchange="useSjabloon(this.value)"></select></div>
         <div><label class="kb-lbl">Motivatie (1 à 2 zinnen, specifiek voor deze woning)</label><textarea id="adv_motivatie" rows="3" class="kb-inp" style="resize:vertical" oninput="setAdviesField('motivatie', this.value)" placeholder="Waarom past deze optie bij deze woning?"></textarea></div>
+        <label id="mw_wrap" class="flex items-center gap-2 text-[14px] text-slate-200 font-semibold"><input type="checkbox" id="adv_maatwerk" class="accent-amber-400 w-4 h-4" onchange="setMaatwerk(this.checked)"> Maatwerk: prijs volgens offerte</label>
         <div><label class="kb-lbl">Prijsindicatie aanbevolen optie (optioneel overschrijven)</label><input type="text" id="adv_prijs" class="kb-inp" oninput="setAdviesField('prijs', this.value)"><p class="text-[12px] text-slate-400 mt-1 leading-snug">Wijkt de hoeveelheid duidelijk af van het uitgangspunt in het grijze voorbeeld? Vul dan zelf in, bijv. <em>€ 4.500,- tot € 7.500,- voor ca. 25 m¹ muur</em>.</p></div>
         <div class="space-y-2">
           <div><label class="kb-lbl">Urgentie</label>
